@@ -170,7 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", close);
 })();
 
-/* Stripe Payment Links: adds a "Book and Pay" button to offer cards that have one */
+/* Booking and payment: Cal.com scheduling, Stripe Payment Links, Venmo fallback */
 (function () {
   const PAY = {
     "rachel-guide-session": "https://buy.stripe.com/5kQdR2apw1vfdV22fU87K00",
@@ -178,19 +178,45 @@ document.addEventListener("DOMContentLoaded", () => {
     "rachel-6-month": "https://buy.stripe.com/eVqeV6418a1L2ck3jY87K02",
     "scarlet-tarot": "https://buy.stripe.com/9B67sE0OW7TD4ksdYC87K03"
   };
+  const RACHEL = {
+    book: "https://cal.com/jornada-rachel",
+    venmo: "https://venmo.com/u/Rachel-Burke-36"
+  };
+  function btn(cls, href, text) {
+    const a = document.createElement("a");
+    a.className = "btn " + cls;
+    a.href = href; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = text;
+    return a;
+  }
   document.querySelectorAll(".offer a[data-offering]").forEach((inq) => {
-    const url = PAY[inq.dataset.offering];
-    if (!url) return;
+    const slug = inq.dataset.offering;
+    const isRachel = slug.indexOf("rachel-") === 0 && slug !== "rachel-retreat";
+    const pay = PAY[slug];
+    if (!pay && !isRachel) return;
     const row = document.createElement("div");
     row.className = "offer-actions";
-    const pay = document.createElement("a");
-    pay.className = "btn btn-primary";
-    pay.href = url;
-    pay.target = "_blank";
-    pay.rel = "noopener";
-    pay.textContent = "Book and Pay";
     inq.parentNode.insertBefore(row, inq);
-    row.appendChild(pay);
-    row.appendChild(inq);
+    if (isRachel) {
+      row.appendChild(btn("btn-primary", RACHEL.book, "Book Online"));
+      if (pay) row.appendChild(btn("btn-ghost", pay, "Pay Now"));
+      else row.appendChild(inq);
+      const alt = document.createElement("p");
+      alt.className = "pay-alt";
+      alt.innerHTML = 'Card not working? <a href="' + RACHEL.venmo + '" target="_blank" rel="noopener">Pay Rachel on Venmo</a>' +
+        (pay ? ' · <a href="' + inq.getAttribute("href") + '">Ask a question</a>' : "");
+      row.after(alt);
+      if (pay) inq.remove();
+    } else {
+      row.appendChild(btn("btn-primary", pay, "Book and Pay"));
+      row.appendChild(inq);
+    }
+  });
+  document.querySelectorAll('a[href="mailto:rachel@jornadaway.com"]').forEach((c) => {
+    if (c.closest(".offer, .contact-menu, footer")) return;
+    const b = btn(c.classList.contains("btn-primary") ? "btn-ghost" : "btn-primary", RACHEL.book, "Book Online");
+    b.style.marginLeft = "10px";
+    if (c.style.marginTop) b.style.marginTop = c.style.marginTop;
+    c.after(b);
   });
 })();
