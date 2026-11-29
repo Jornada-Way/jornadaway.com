@@ -296,4 +296,6 @@ a.tool p { flex: 1; }
 .contact-menu a, .contact-menu button { display: block; text-align: left; padding: 11px 14px; border-radius: 9px; color: var(--nightsky); font: 500 .92rem var(--sans); background: none; border: 0; cursor: pointer; text-decoration: none; }
 .contact-menu a:hover, .contact-menu button:hover { background: var(--teal-soft); }
 .offer-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.offer-actions .btn { margin-top: 0; padding: 10px 17px; }
+.offer-actions .btn { margin-top: 0; padding: 10px 15px; }
+.pay-alt { font-family: var(--sans); font-size: .82rem; color: var(--grey-3); margin: 10px 0 0; flex: 0; }
+.pay-alt a { color: var(--cosmic-blue); text-decoration: underline; }
