@@ -119,13 +119,14 @@ document.addEventListener("DOMContentLoaded", () => {
         data.append("_captcha", "false");
         if (data.get("email")) data.append("_replyto", data.get("email"));
         const res = await fetch(endpoint, { method: "POST", body: data, headers: { Accept: "application/json" } });
-        if (!res.ok) throw new Error();
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok || String(out.success) === "false") throw new Error(out.message || "send failed");
         form.reset();
         if (note) note.textContent = form.dataset.form === "waitlist"
           ? "You're on the list. We'll be in touch as the journey unfolds."
           : "Thank you. We received your note and will reach out personally.";
       } catch {
-        if (note) note.textContent = "Something went wrong. Please try again in a moment.";
+        if (note) note.innerHTML = 'Something went wrong sending your note. Please email us directly at <a href="mailto:rachel@jornadaway.com">rachel@jornadaway.com</a>.';
       }
     });
   });
