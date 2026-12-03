@@ -9,10 +9,11 @@
   const HOUSES = ["Self and presence", "Resources and worth", "Mind and voice", "Home and roots", "Creativity and joy", "Work and wellbeing", "Partnership", "Intimacy and change", "Meaning and travel", "Calling and career", "Community and hopes", "Rest and the unseen"];
 
   // ---------- state ----------
-  function blank() { return { profile: {}, ennea: { answers: new Array(NQ).fill(null) }, system: "tropical", checkins: [], onboarded: false }; }
+  function blank() { return { profile: {}, ennea: { answers: new Array(NQ).fill(null) }, system: "tropical", checkins: [], journal: [], tarot: {}, people: [], asks: [], onboarded: false }; }
   let S;
   try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = blank(); }
   if (!S.ennea.answers || S.ennea.answers.length !== NQ) S.ennea.answers = new Array(NQ).fill(null);
+  S.journal = S.journal || []; S.tarot = S.tarot || {}; S.people = S.people || []; S.asks = S.asks || [];
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -46,22 +47,43 @@
 
   // ---------- routing ----------
   function go(name, arg) {
-    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile };
+    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer };
     view.scrollTop = 0; window.scrollTo(0, 0);
-    const main = ["today", "checkin", "chartView", "profile", "reward"].includes(name);
+    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer"].includes(name);
     tabs.hidden = !main;
-    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "chart", reward: "checkin" }[name] || name)));
+    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "profile", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal" }[name] || name)));
     view.innerHTML = "";
     const el = document.createElement("div"); el.className = "fade"; view.appendChild(el);
     screens[name](el, arg);
   }
   tabs.addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
-    go({ chart: "chartView" }[b.dataset.tab] || b.dataset.tab);
+    go(b.dataset.tab);
   });
   const top = (back) => `<div class="top">${back ? `<button class="link" data-back="${back}">Back</button>` : `<img class="logo" src="../assets/img/logo-white.svg" alt="Jornada">`}<span></span></div>`;
   function wire(el) { el.querySelectorAll("[data-back]").forEach(b => b.onclick = () => go(b.dataset.back)); el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); }
   const progress = (n, of) => `<div class="steps">Step ${n} of ${of}</div><div class="progress"><i style="width:${(n / of) * 100}%"></i></div>`;
+
+  function placeSearch(el, onPick) {
+    const bp = el.querySelector("#bp"), rs = el.querySelector("#rs"); let timer;
+    bp.oninput = () => {
+      clearTimeout(timer); const q = bp.value.trim(); if (q.length < 2) { rs.hidden = true; return; }
+      timer = setTimeout(async () => {
+        try {
+          const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + encodeURIComponent(q));
+          const j = await r.json(); const list = (j.results || []).filter(x => x.timezone);
+          rs.innerHTML = list.length ? list.map((x, i) => `<button data-i="${i}">${esc([x.name, x.admin1, x.country].filter(Boolean).join(", "))}</button>`).join("") : `<button disabled>No matches. Try a nearby larger city.</button>`;
+          rs.hidden = false;
+          rs.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => {
+            const x = list[+b.dataset.i];
+            onPick({ name: [x.name, x.admin1, x.country].filter(Boolean).join(", "), lat: x.latitude, lon: x.longitude, zone: x.timezone });
+            rs.hidden = true; bp.value = "";
+          });
+        } catch (e) { rs.innerHTML = `<button disabled>Couldn't search right now. Check your connection.</button>`; rs.hidden = false; }
+      }, 300);
+    };
+  }
+  const sysToggle = () => `<div class="toggle"><button data-s="tropical" class="${S.system === "tropical" ? "on" : ""}">Western</button><button data-s="vedic" class="${S.system === "vedic" ? "on" : ""}">Vedic</button></div>`;
 
   // ---------- onboarding ----------
   function welcome(el) {
@@ -88,6 +110,8 @@
     const p = S.profile;
     el.innerHTML = `${top(fromProfile ? "profile" : "name")}${fromProfile ? "" : progress(2, 4)}<h2>When and where were you born?</h2>
       <p class="muted">This maps your Sun, Moon and Rising. Birth time makes your Rising sign accurate.</p>
+      <label class="f">Astrology system</label>${sysToggle()}
+      <p class="muted" id="sysnote" style="margin-top:8px">${S.system === "vedic" ? "Vedic (sidereal) astrology follows the stars' actual positions. Signs shift about 24 degrees from Western." : "Western (tropical) astrology is the system most apps use, tied to the seasons."} You can switch anytime.</p>
       <label class="f" for="bd">Birth date</label><input class="f" type="date" id="bd" value="${esc(p.date || "")}">
       <label class="f" for="bt">Birth time</label><input class="f" type="time" id="bt" value="${esc(p.time || "")}">
       <label class="check"><input type="checkbox" id="tu" ${p.timeUnknown ? "checked" : ""}> I don't know my birth time</label>
@@ -96,26 +120,16 @@
       <div class="picked" id="pk">${p.place ? "Selected: " + esc(p.place.name) : ""}</div>
       <div style="margin-top:26px"><button class="btn block" id="nx">Continue</button></div>`;
     wire(el);
-    const bd = el.querySelector("#bd"), bt = el.querySelector("#bt"), tu = el.querySelector("#tu"), bp = el.querySelector("#bp"), rs = el.querySelector("#rs"), pk = el.querySelector("#pk"), nx = el.querySelector("#nx");
-    let place = p.place || null, timer;
+    const bd = el.querySelector("#bd"), bt = el.querySelector("#bt"), tu = el.querySelector("#tu"), pk = el.querySelector("#pk"), nx = el.querySelector("#nx");
+    let place = p.place || null;
+    el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
+      S.system = b.dataset.s; save();
+      el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === b));
+      el.querySelector("#sysnote").textContent = (S.system === "vedic" ? "Vedic (sidereal) astrology follows the stars' actual positions. Signs shift about 24 degrees from Western." : "Western (tropical) astrology is the system most apps use, tied to the seasons.") + " You can switch anytime.";
+    });
     const chk = () => { bt.disabled = tu.checked; nx.disabled = !(bd.value && place && (tu.checked || bt.value)); };
     [bd, bt, tu].forEach(x => x.oninput = chk); tu.onchange = chk; chk();
-    bp.oninput = () => {
-      clearTimeout(timer); const q = bp.value.trim(); if (q.length < 2) { rs.hidden = true; return; }
-      timer = setTimeout(async () => {
-        try {
-          const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + encodeURIComponent(q));
-          const j = await r.json(); const list = (j.results || []).filter(x => x.timezone);
-          rs.innerHTML = list.length ? list.map((x, i) => `<button data-i="${i}">${esc([x.name, x.admin1, x.country].filter(Boolean).join(", "))}</button>`).join("") : `<button disabled>No matches. Try a nearby larger city.</button>`;
-          rs.hidden = false;
-          rs.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => {
-            const x = list[+b.dataset.i];
-            place = { name: [x.name, x.admin1, x.country].filter(Boolean).join(", "), lat: x.latitude, lon: x.longitude, zone: x.timezone };
-            pk.textContent = "Selected: " + place.name; rs.hidden = true; bp.value = ""; chk();
-          });
-        } catch (e) { rs.innerHTML = `<button disabled>Couldn't search right now. Check your connection.</button>`; rs.hidden = false; }
-      }, 300);
-    };
+    placeSearch(el, pl => { place = pl; pk.textContent = "Selected: " + pl.name; chk(); });
     nx.onclick = () => {
       Object.assign(S.profile, { date: bd.value, time: tu.checked ? "" : bt.value, timeUnknown: tu.checked, place }); save();
       go(fromProfile ? "profile" : "interests");
@@ -248,9 +262,12 @@
         <p class="muted" style="margin:12px 0 0">${esc(C.phases[td.phase])}</p></div>
       ${combined ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Your reflection today</span><p>${esc(combined)}</p>${tip ? `<p style="margin:0"><b>Try this:</b> ${esc(tip)}</p>` : ""}</div>`
         : tip ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Today's practice</span><p style="margin:0">${esc(tip)}</p></div>` : ""}
-      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">How are you feeling?</span>${todayC ? `<span class="pill">${C.moods[todayC.mood - 1].label}</span>` : ""}</div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">How are you feeling?</span>${todayC ? `<button class="link" data-go="checkin" style="padding:0">${C.moods[todayC.mood - 1].label} · edit</button>` : `<button class="link" data-go="checkin" style="padding:0">History</button>`}</div>
         ${todayC ? `<p style="margin:10px 0 0">${esc(C.moods[todayC.mood - 1].note)}</p>` : `<div class="moods">${C.moods.map(m => `<button class="mood" data-m="${m.id}"><i></i>${m.label}</button>`).join("")}</div>`}
         ${week()}<p class="muted" style="margin:8px 0 0">Your last 7 days</p></div>
+      <div class="card glow"><div class="row"><span class="eyebrow" style="margin:0">Ask Jornada</span><button class="link" data-go="ask" style="padding:0">Ask</button></div><p class="muted" style="margin:6px 0 0">Ask a question and get guidance from your type and chart.</p></div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Today's card</span><button class="link" data-go="tarot">${S.tarot[dayKey()] != null ? "Open" : "Draw"}</button></div>${S.tarot[dayKey()] != null ? `<h3 style="margin-top:6px">${esc(C.tarot[S.tarot[dayKey()]].name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.tarot[S.tarot[dayKey()]].key)}</p>` : `<p class="muted" style="margin:6px 0 0">Pull a card for reflection.</p>`}</div>
+      ${weekAhead()}
       ${ti ? `<div class="card"><span class="eyebrow">Enneagram snapshot</span><div class="ring"><div class="typebadge">${ti.t}</div><div><h3>${esc(ti.T.name)}</h3><div class="muted">${ti.sub ? esc(ti.sub.title) + " · " : ""}Focus: ${esc(ti.lib.focus)}</div></div></div></div>`
         : `<div class="card"><span class="eyebrow">Enneagram</span><p>Discover your type to unlock personalized daily guidance.</p><button class="btn" data-go="enneaChoice">${S.ennea.answers.some(a => a != null) ? "Continue the test" : "Find your type"}</button></div>`}
       ${ch ? `<div class="card"><div class="row"><span class="eyebrow" style="margin:0">Astrology snapshot</span><button class="link" data-go="chartView">Full chart</button></div>
@@ -290,20 +307,168 @@
       <button class="btn block" data-go="today">Back to Today</button></div>`;
     wire(el);
   }
+  function detectArea(q) {
+    const words = q.toLowerCase().replace(/[^a-z\s']/g, " ").split(/\s+/);
+    let best = null, n = 0;
+    for (const k in C.askAreas) { const c = words.filter(w => C.askAreas[k].words.some(kw => kw.length >= 4 ? w.startsWith(kw) : w === kw)).length; if (c > n) { n = c; best = k; } }
+    return best || "purpose";
+  }
+  function ask(el) {
+    let area = null;
+    const examples = ["Should I take the new role or stay where I am?", "Why do I keep getting overwhelmed?", "What do I need in a partner?", "What is my purpose right now?"];
+    el.innerHTML = `${top()}<span class="eyebrow">Ask Jornada</span><h2>What's on your mind?</h2>
+      <p class="muted">Ask anything. Your answer weaves together your Enneagram, your chart and today's Moon.</p>
+      <textarea class="f" id="q" style="margin-top:12px" placeholder="${esc(pick(examples, dayOfYear()))}"></textarea>
+      <label class="f">Life area <span class="muted">(optional, we'll guess)</span></label>
+      <div class="chips">${Object.keys(C.askAreas).map(k => `<button class="chip" data-a="${k}">${esc(C.askAreas[k].label)}</button>`).join("")}</div>
+      <div style="margin-top:22px"><button class="btn block" id="go" disabled>Ask</button></div>
+      ${S.asks.length ? `<div class="history" style="margin-top:22px"><span class="eyebrow">Past questions</span>${[...S.asks].reverse().slice(0, 15).map(a => `<div class="item"><span class="dot"></span><div style="flex:1"><button class="link" data-h="${a.ts}" style="padding:0;text-align:left;color:#fff;text-decoration:none">${esc(a.q)}</button><div class="muted" style="font-size:.78rem">${esc(C.askAreas[a.area].label)} · ${new Date(a.ts).toLocaleDateString()}</div></div></div>`).join("")}</div>` : ""}
+      ${!typeInfo() || !chart() ? `<p class="fine">Answers get richer once your Enneagram type and birth details are added in Profile.</p>` : ""}`;
+    const q = el.querySelector("#q"), b = el.querySelector("#go");
+    q.oninput = () => b.disabled = !q.value.trim();
+    el.querySelectorAll("[data-a]").forEach(c => c.onclick = () => { area = area === c.dataset.a ? null : c.dataset.a; el.querySelectorAll("[data-a]").forEach(x => x.classList.toggle("on", x.dataset.a === area)); });
+    b.onclick = () => {
+      const rec = { ts: Date.now(), q: q.value.trim(), area: area || detectArea(q.value), system: S.system };
+      S.asks.push(rec); S.asks = S.asks.slice(-60); save(); go("answer", rec.ts);
+    };
+    el.querySelectorAll("[data-h]").forEach(x => x.onclick = () => go("answer", +x.dataset.h));
+  }
+  function answer(el, ts) {
+    const rec = S.asks.find(a => a.ts === ts); if (!rec) return go("ask");
+    const area = rec.area, ti = typeInfo(), ch = chart(), td = Astro.today(S.system, new Date(rec.ts));
+    const sec = (title, body) => `<div class="card"><span class="eyebrow">${title}</span>${body}</div>`;
+    let html = "";
+    if (ti) html += sec(`Through your Enneagram · ${ti.t} ${esc(ti.T.name.replace(/^The /, ""))}`, `<p style="margin:0">${esc(C.typeLens[area][ti.t])}</p>${area === "stress" && ti.sub ? `<p class="muted" style="margin:8px 0 0">${esc(ti.sub.growth)}</p>` : ""}`);
+    else html += sec("Through your Enneagram", `<p style="margin:0">Add your type in Profile to see how your core motivation shapes this.</p>`);
+    if (ch) {
+      const el2 = x => C.signs[x.sign].element, sun = ch.sun, moon = ch.moon, h = ch.houses;
+      let body = "";
+      if (area === "love") body = `<p>Your ${moon.sign} Moon: ${esc(C.signs[moon.sign].moon)} ${esc(C.elementLens.love[el2(moon)])}</p>${h ? `<p style="margin:0">Your 7th house of partnership is ${h[6]}, drawn to ${esc(C.signs[h[6]].key)}.</p>` : ""}`;
+      else if (area === "work") body = `<p>Your ${sun.sign} Sun: ${esc(C.elementLens.work[el2(sun)])}</p>${h ? `<p style="margin:0">Your 10th house of calling is ${h[9]}, asking for ${esc(C.signs[h[9]].key)}.</p>` : ""}`;
+      else if (area === "stress") body = `<p>Your ${moon.sign} Moon: ${esc(C.signs[moon.sign].moon)}</p><p style="margin:0"><b>What helps:</b> ${esc(C.elementLens.stress[el2(moon)])}</p>`;
+      else if (area === "purpose") body = `<p>Your ${sun.sign} Sun: ${esc(C.signs[sun.sign].sun)} ${esc(C.elementLens.purpose[el2(sun)])}</p>${ch.rising ? `<p style="margin:0">Your ${ch.rising.sign} Rising is how that purpose meets the world: ${esc(C.signs[ch.rising.sign].rising.charAt(0).toLowerCase() + C.signs[ch.rising.sign].rising.slice(1))}</p>` : ""}`;
+      else body = `<p>With a ${sun.sign} Sun: ${esc(C.elementLens.decision[el2(sun)])}</p><p style="margin:0">Your ${moon.sign} Moon reminds you that ${esc(C.signs[moon.sign].moon.charAt(0).toLowerCase() + C.signs[moon.sign].moon.slice(1))}</p>`;
+      html += sec(`Through your chart · ${S.system === "vedic" ? "Vedic" : "Western"}`, body);
+    } else html += sec("Through your chart", `<p style="margin:0">Add your birth details in Profile to bring your Sun, Moon and Rising into this.</p>`);
+    html += sec(`Timing · ${esc(td.phase)} in ${esc(td.moon.sign)}`, `<p style="margin:0">${esc(C.moonThemes[td.moon.sign])} ${esc(C.phases[td.phase])}</p>`);
+    const practice = ti ? pick(ti.lib.tips, rec.ts % 97) : pick(C.journalPrompts, rec.ts % 7);
+    html += `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Try this</span><p style="margin:0">${esc(practice)}</p></div>`;
+    el.innerHTML = `${top("ask")}<span class="eyebrow">${esc(C.askAreas[area].label)}</span><h2>${esc(rec.q)}</h2><div style="margin-top:16px">${html}</div>
+      <div class="stack"><button class="btn block" id="jw">Reflect in my journal</button><button class="btn ghost block" data-go="ask">Ask another</button></div>
+      <p class="fine">Guidance for reflection, drawn from your Enneagram and astrology. Trust your own knowing first. Not medical, legal or financial advice.</p>`;
+    wire(el);
+    el.querySelector("#jw").onclick = () => go("compose", { prompt: rec.q });
+  }
+  function weekAhead() {
+    const rows = []; let last = null;
+    for (let k = 0; k < 7; k++) {
+      const d = new Date(); d.setDate(d.getDate() + k); d.setHours(12, 0, 0, 0);
+      const m = Astro.today(S.system, d).moon.sign;
+      rows.push(`<div class="kv"><span>${k === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" })}</span><span>${m !== last ? "Moon enters " : "Moon in "}${m}</span></div>`);
+      last = m;
+    }
+    return `<details class="card"><summary class="row" style="cursor:pointer;list-style:none"><span class="eyebrow" style="margin:0">Your week ahead</span><span class="link" style="padding:0">Show</span></summary><p class="muted" style="margin:10px 0 4px">The Moon changes sign every two to three days, shifting the emotional weather.</p>${rows.join("")}</details>`;
+  }
+  function tarot(el) {
+    const k = dayKey(); const drawn = S.tarot[k];
+    if (drawn == null) {
+      el.innerHTML = `${top()}<span class="eyebrow">Daily tarot</span><h2>Pull today's card</h2><p class="muted">Take a breath. Hold a question or simply an open heart, then tap the deck.</p>
+        <button class="deck" id="dk" aria-label="Draw a card"><span></span><span></span><span class="face"><img src="../assets/img/mark-teal.svg" alt=""></span></button>
+        <p class="fine">One card a day, drawn from the 22 Major Arcana.</p>`;
+      el.querySelector("#dk").onclick = () => {
+        const idx = Math.floor(Math.random() * C.tarot.length); S.tarot[k] = idx;
+        const keys = Object.keys(S.tarot).sort(); while (keys.length > 120) delete S.tarot[keys.shift()];
+        save(); go("tarot");
+      };
+      return;
+    }
+    const c = C.tarot[drawn];
+    el.innerHTML = `${top()}<span class="eyebrow">Today's card</span>
+      <div class="tcard fade"><small>${c.n}</small><img src="../assets/img/mark-teal.svg" alt=""><b>${esc(c.name)}</b></div>
+      <h2 style="text-align:center">${esc(c.name)}</h2><p class="muted" style="text-align:center">${esc(c.key)}</p>
+      <div class="card"><p style="margin:0">${esc(c.meaning)}</p></div>
+      <div class="card glow"><span class="eyebrow">Reflect</span><p>${esc(c.prompt)}</p><button class="btn" id="jw">Write in my journal</button></div>
+      <p class="fine">A new card is available tomorrow.</p>`;
+    el.querySelector("#jw").onclick = () => go("compose", { prompt: c.prompt, card: c.name });
+  }
+  function journal(el) {
+    const prompt = pick(C.journalPrompts, dayOfYear());
+    el.innerHTML = `${top()}<span class="eyebrow">Journal</span><h2>Your private pages</h2>
+      <div class="card glow"><span class="eyebrow">Today's prompt</span><p>${esc(prompt)}</p><button class="btn" id="nw">New entry</button></div>
+      ${S.journal.length ? `<div class="history">${[...S.journal].reverse().map(j => `<div class="item"><span class="dot"></span><div style="flex:1"><div class="row"><b>${new Date(j.ts).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</b><button class="link danger" data-del="${j.ts}" style="padding:0;font-size:.78rem">Delete</button></div>${j.card ? `<span class="pill" style="margin:6px 0">${esc(j.card)}</span>` : ""}${j.prompt ? `<p class="muted" style="margin:4px 0">${esc(j.prompt)}</p>` : ""}<p style="margin:4px 0 0;white-space:pre-wrap">${esc(j.text)}</p></div></div>`).join("")}</div>` : `<p class="muted">Entries you write stay on this device.</p>`}`;
+    el.querySelector("#nw").onclick = () => go("compose", { prompt });
+    el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; }
+      S.journal = S.journal.filter(j => String(j.ts) !== b.dataset.del); save(); go("journal");
+    });
+  }
+  function compose(el, arg) {
+    arg = arg || {};
+    el.innerHTML = `${top("journal")}<span class="eyebrow">${arg.card ? esc(arg.card) : "New entry"}</span><h2>${esc(arg.prompt || "What's on your heart?")}</h2>
+      <textarea class="f" id="tx" style="min-height:260px;margin-top:16px" placeholder="Write freely..."></textarea>
+      <div style="margin-top:16px"><button class="btn block" id="sv" disabled>Save entry</button></div>`;
+    wire(el);
+    const tx = el.querySelector("#tx"), sv = el.querySelector("#sv");
+    tx.oninput = () => sv.disabled = !tx.value.trim(); tx.focus();
+    sv.onclick = () => { S.journal.push({ ts: Date.now(), prompt: arg.prompt || "", card: arg.card || "", text: tx.value.trim() }); save(); go("journal"); };
+  }
+  const ELEMENT_ORDER = ["Air", "Earth", "Fire", "Water"];
+  const pairKey = (a, b) => [a, b].sort((x, y) => ELEMENT_ORDER.indexOf(x) - ELEMENT_ORDER.indexOf(y)).join("-");
+  const centerKey = (a, b) => { const o = ["Gut", "Head", "Heart"]; return [a, b].sort((x, y) => o.indexOf(x) - o.indexOf(y)).join("-"); };
+  function personChart(pp) {
+    try { return Astro.chart({ date: pp.date, time: pp.time || null, zone: pp.place ? pp.place.zone : "UTC", lat: pp.place ? pp.place.lat : null, lon: pp.place ? pp.place.lon : null }, S.system); } catch (e) { return null; }
+  }
+  function person(el) {
+    let place = null, type = null;
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Compatibility</span><h2>Add someone</h2><p class="muted">A partner, friend or family member. Only you can see this.</p>
+      <label class="f" for="pn">Name</label><input class="f" id="pn">
+      <label class="f" for="pd">Birth date</label><input class="f" type="date" id="pd">
+      <label class="f" for="pt">Birth time <span class="muted">(optional)</span></label><input class="f" type="time" id="pt">
+      <label class="f" for="bp">Birthplace <span class="muted">(optional, needed for Rising)</span></label><input class="f" id="bp" placeholder="City" autocomplete="off"><div class="results" id="rs" hidden></div><div class="picked" id="pk"></div>
+      <label class="f">Their Enneagram type <span class="muted">(optional)</span></label>
+      <div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="chip" data-t="${n}">${n}</button>`).join("")}</div>
+      <div style="margin-top:24px"><button class="btn block" id="sv" disabled>See compatibility</button></div>`;
+    wire(el);
+    const pn = el.querySelector("#pn"), pd = el.querySelector("#pd"), pt = el.querySelector("#pt"), sv = el.querySelector("#sv");
+    const chk = () => sv.disabled = !(pn.value.trim() && pd.value); pn.oninput = chk; pd.oninput = chk;
+    placeSearch(el, pl => { place = pl; el.querySelector("#pk").textContent = "Selected: " + pl.name; });
+    el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { type = type === +b.dataset.t ? null : +b.dataset.t; el.querySelectorAll("[data-t]").forEach(x => x.classList.toggle("on", +x.dataset.t === type)); });
+    sv.onclick = () => { const id = Date.now(); S.people.push({ id, name: pn.value.trim(), date: pd.value, time: pt.value || "", place, type }); save(); go("match", id); };
+  }
+  function match(el, id) {
+    const pp = S.people.find(x => x.id === id); if (!pp) return go("profile");
+    const me = chart(), them = personChart(pp), ti = typeInfo();
+    const line = (label, a, b) => { const ea = C.signs[a.sign].element, eb = C.signs[b.sign].element; return `<div class="place"><span class="eyebrow">${label}</span><h3>${a.sign} &amp; ${b.sign}<span>${ea} · ${eb}</span></h3><p style="margin:6px 0 0">${esc(C.elementPairs[pairKey(ea, eb)])}</p></div>`; };
+    let body = "";
+    if (me && them) {
+      body += `<div class="card">${line("Sun to Sun · core selves", me.sun, them.sun)}${line("Moon to Moon · emotional needs", me.moon, them.moon)}${line("Your Moon to their Sun", me.moon, them.sun)}${me.rising && them.rising ? line("Rising to Rising · first impressions", me.rising, them.rising) : ""}</div>`;
+    } else body += `<div class="card"><p>Add your own birth details to compare charts.</p></div>`;
+    if (ti && pp.type) {
+      const tc = E.types[pp.type].center;
+      body += `<div class="card"><span class="eyebrow">Enneagram · ${ti.t} &amp; ${pp.type}</span><h3>${esc(ti.T.name)} and ${esc(E.types[pp.type].name)}</h3><p style="margin:6px 0 0">${esc(C.centerPairs[centerKey(ti.T.center, tc)])}</p><p class="muted" style="margin:8px 0 0">${esc(pp.name)}'s core motivation: ${esc(E.types[pp.type].motive)}</p></div>`;
+    }
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Compatibility</span><h2>You &amp; ${esc(pp.name)}</h2>
+      ${them ? `<div class="big3"><div><small>Sun</small><b>${them.sun.sign}</b></div><div><small>Moon</small><b>${them.moon.sign}</b></div><div><small>Rising</small><b>${them.rising ? them.rising.sign : "?"}</b></div></div>` : ""}
+      <div style="margin-top:14px">${body}</div>
+      <button class="link danger" id="rm">Remove ${esc(pp.name)}</button>`;
+    wire(el);
+    el.querySelector("#rm").onclick = () => { const b = el.querySelector("#rm"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; } S.people = S.people.filter(x => x.id !== id); save(); go("profile"); };
+  }
   function chartView(el) {
     const ch = chart();
-    const tog = `<div class="toggle"><button data-s="tropical" class="${S.system === "tropical" ? "on" : ""}">Western</button><button data-s="vedic" class="${S.system === "vedic" ? "on" : ""}">Vedic</button></div>`;
+    const tog = sysToggle();
     if (!ch) {
       el.innerHTML = `${top()}<span class="eyebrow">Your chart</span><h2>Add your birth details</h2><p>Your Sun, Moon and Rising come from your birth date, time and place.</p><button class="btn" id="addb">Add birth details</button>`;
       el.querySelector("#addb").onclick = () => go("birth", true); return;
     }
     const pl = (label, x, kind) => `<div class="place"><span class="eyebrow">${label}</span><h3>${x.sign}<span>${x.degree}° · ${C.signs[x.sign].element} · ${C.signs[x.sign].mode}</span></h3><p style="margin:6px 0 0">${esc(C.signs[x.sign][kind])}</p><p class="muted" style="margin:6px 0 0">Themes: ${esc(C.signs[x.sign].key)}</p></div>`;
-    el.innerHTML = `<div class="top"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada">${tog}</div>
+    el.innerHTML = `<div class="top"><button class="link" data-back="profile">Profile</button>${tog}</div>
       <span class="eyebrow">Your chart</span><h2>${esc(S.profile.name || "Your")}${S.profile.name ? "'s" : ""} Big Three</h2>
       <p class="muted">${esc(S.profile.place.name)} · ${new Date(S.profile.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${S.profile.timeUnknown ? "" : " · " + esc(S.profile.time)}</p>
       <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : `<div class="place"><span class="eyebrow">Rising</span><p>Add your birth time to calculate your Rising sign and houses.</p></div>`}</div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><p class="muted">Each house is one full sign, starting from your Rising.</p><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
       <p class="fine">${S.system === "vedic" ? "Vedic (sidereal) positions use the Lahiri ayanamsa." : "Western (tropical) zodiac with Whole Sign houses."} Switch anytime above.</p>`;
+    wire(el);
     el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.system = b.dataset.s; save(); go("chartView"); });
   }
   function profile(el) {
@@ -315,12 +480,16 @@
         <div class="kv"><span>Place</span><span>${p.place ? esc(p.place.name) : "Not set"}</span></div></div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Enneagram</span><button class="link" id="ee">${ti ? "Change" : "Add"}</button></div>
         ${ti ? `<div class="kv"><span>Type</span><span>${ti.t} · ${esc(ti.T.name)}</span></div><div class="kv"><span>Instinct</span><span>${ti.inst ? esc(E.instincts[ti.inst].name) : "Not set"}</span></div><button class="link" data-go="result">View my result</button>` : `<p class="muted">Not set yet.</p>`}</div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">My chart</span><button class="link" data-go="chartView">Open</button></div><p class="muted" style="margin:6px 0 0">Sun, Moon, Rising and your 12 houses.</p></div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Compatibility</span><button class="link" data-go="person">Add someone</button></div>
+        ${S.people.length ? S.people.map(x => `<div class="kv"><span>${esc(x.name)}</span><button class="link" data-m="${x.id}" style="padding:0">View</button></div>`).join("") : `<p class="muted" style="margin:6px 0 0">Compare your chart and type with a partner, friend or family member.</p>`}</div>
       <div class="card"><span class="eyebrow">Astrology system</span><div class="toggle" style="margin-top:6px"><button data-s="tropical" class="${S.system === "tropical" ? "on" : ""}">Western</button><button data-s="vedic" class="${S.system === "vedic" ? "on" : ""}">Vedic</button></div></div>
       <div class="card"><span class="eyebrow">Your data</span><p class="muted">Everything is saved only in this browser on this device.</p>
         <button class="link" id="ex">Download my data</button><br><button class="link danger" id="rm">Delete everything and start over</button></div>
       <p class="fine">Jornada Way · jornadaway.com<br>A tool for reflection and self-awareness, not medical or psychological advice.</p>`;
     wire(el);
     el.querySelector("#eb").onclick = () => go("birth", true);
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => go("match", +b.dataset.m));
     el.querySelector("#ee").onclick = () => go("enneaChoice", true);
     el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.system = b.dataset.s; save(); go("profile"); });
     el.querySelector("#ex").onclick = () => {
