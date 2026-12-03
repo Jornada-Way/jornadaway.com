@@ -307,57 +307,108 @@
       <button class="btn block" data-go="today">Back to Today</button></div>`;
     wire(el);
   }
+  // ---------- Ask Jornada (AI conversation with guided fallback) ----------
+  const CFG = window.JORNADA_CONFIG || {};
+  const CRISIS = /\b(suicid\w*|kill (my ?self|myself)|end (my|it all)|self[- ]?harm|hurt (my ?self|myself)|don'?t want to (live|be alive)|want to die)\b/i;
+  function askProfile() {
+    const ti = typeInfo(), ch = chart(), td = Astro.today(S.system, new Date());
+    const fmt = x => x ? `${x.sign} ${x.degree}°` : "";
+    const moods = [];
+    for (let k = 6; k >= 0; k--) { const d = new Date(); d.setDate(d.getDate() - k); const c = S.checkins.find(x => x.date === dayKey(d)); if (c) moods.push(C.moods[c.mood - 1].label); }
+    return {
+      name: S.profile.name || "",
+      type: ti ? ti.t : null, typeName: ti ? ti.T.name : "", instinct: ti && ti.inst ? E.instincts[ti.inst].name : "",
+      subtype: ti && ti.sub ? ti.sub.title : "", motive: ti ? ti.T.motive : "", focus: ti ? ti.lib.focus : "",
+      system: S.system, sun: ch ? fmt(ch.sun) : "", moon: ch ? fmt(ch.moon) : "", rising: ch && ch.rising ? fmt(ch.rising) : "",
+      houses: ch && ch.houses ? ch.houses : null,
+      today: `${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}, ${td.phase} Moon in ${td.moon.sign}`,
+      moods: moods.join(", ")
+    };
+  }
   function detectArea(q) {
     const words = q.toLowerCase().replace(/[^a-z\s']/g, " ").split(/\s+/);
     let best = null, n = 0;
     for (const k in C.askAreas) { const c = words.filter(w => C.askAreas[k].words.some(kw => kw.length >= 4 ? w.startsWith(kw) : w === kw)).length; if (c > n) { n = c; best = k; } }
     return best || "purpose";
   }
-  function ask(el) {
-    let area = null;
-    const examples = ["Should I take the new role or stay where I am?", "Why do I keep getting overwhelmed?", "What do I need in a partner?", "What is my purpose right now?"];
-    el.innerHTML = `${top()}<span class="eyebrow">Ask Jornada</span><h2>What's on your mind?</h2>
-      <p class="muted">Ask anything. Your answer weaves together your Enneagram, your chart and today's Moon.</p>
-      <textarea class="f" id="q" style="margin-top:12px" placeholder="${esc(pick(examples, dayOfYear()))}"></textarea>
-      <label class="f">Life area <span class="muted">(optional, we'll guess)</span></label>
-      <div class="chips">${Object.keys(C.askAreas).map(k => `<button class="chip" data-a="${k}">${esc(C.askAreas[k].label)}</button>`).join("")}</div>
-      <div style="margin-top:22px"><button class="btn block" id="go" disabled>Ask</button></div>
-      ${S.asks.length ? `<div class="history" style="margin-top:22px"><span class="eyebrow">Past questions</span>${[...S.asks].reverse().slice(0, 15).map(a => `<div class="item"><span class="dot"></span><div style="flex:1"><button class="link" data-h="${a.ts}" style="padding:0;text-align:left;color:#fff;text-decoration:none">${esc(a.q)}</button><div class="muted" style="font-size:.78rem">${esc(C.askAreas[a.area].label)} · ${new Date(a.ts).toLocaleDateString()}</div></div></div>`).join("")}</div>` : ""}
-      ${!typeInfo() || !chart() ? `<p class="fine">Answers get richer once your Enneagram type and birth details are added in Profile.</p>` : ""}`;
-    const q = el.querySelector("#q"), b = el.querySelector("#go");
-    q.oninput = () => b.disabled = !q.value.trim();
-    el.querySelectorAll("[data-a]").forEach(c => c.onclick = () => { area = area === c.dataset.a ? null : c.dataset.a; el.querySelectorAll("[data-a]").forEach(x => x.classList.toggle("on", x.dataset.a === area)); });
-    b.onclick = () => {
-      const rec = { ts: Date.now(), q: q.value.trim(), area: area || detectArea(q.value), system: S.system };
-      S.asks.push(rec); S.asks = S.asks.slice(-60); save(); go("answer", rec.ts);
-    };
-    el.querySelectorAll("[data-h]").forEach(x => x.onclick = () => go("answer", +x.dataset.h));
-  }
-  function answer(el, ts) {
-    const rec = S.asks.find(a => a.ts === ts); if (!rec) return go("ask");
-    const area = rec.area, ti = typeInfo(), ch = chart(), td = Astro.today(S.system, new Date(rec.ts));
-    const sec = (title, body) => `<div class="card"><span class="eyebrow">${title}</span>${body}</div>`;
-    let html = "";
-    if (ti) html += sec(`Through your Enneagram · ${ti.t} ${esc(ti.T.name.replace(/^The /, ""))}`, `<p style="margin:0">${esc(C.typeLens[area][ti.t])}</p>${area === "stress" && ti.sub ? `<p class="muted" style="margin:8px 0 0">${esc(ti.sub.growth)}</p>` : ""}`);
-    else html += sec("Through your Enneagram", `<p style="margin:0">Add your type in Profile to see how your core motivation shapes this.</p>`);
+  function guidedText(q) {
+    const area = detectArea(q), ti = typeInfo(), ch = chart(), td = Astro.today(S.system, new Date());
+    const parts = [];
+    if (ti) parts.push(C.typeLens[area][ti.t]);
     if (ch) {
-      const el2 = x => C.signs[x.sign].element, sun = ch.sun, moon = ch.moon, h = ch.houses;
-      let body = "";
-      if (area === "love") body = `<p>Your ${moon.sign} Moon: ${esc(C.signs[moon.sign].moon)} ${esc(C.elementLens.love[el2(moon)])}</p>${h ? `<p style="margin:0">Your 7th house of partnership is ${h[6]}, drawn to ${esc(C.signs[h[6]].key)}.</p>` : ""}`;
-      else if (area === "work") body = `<p>Your ${sun.sign} Sun: ${esc(C.elementLens.work[el2(sun)])}</p>${h ? `<p style="margin:0">Your 10th house of calling is ${h[9]}, asking for ${esc(C.signs[h[9]].key)}.</p>` : ""}`;
-      else if (area === "stress") body = `<p>Your ${moon.sign} Moon: ${esc(C.signs[moon.sign].moon)}</p><p style="margin:0"><b>What helps:</b> ${esc(C.elementLens.stress[el2(moon)])}</p>`;
-      else if (area === "purpose") body = `<p>Your ${sun.sign} Sun: ${esc(C.signs[sun.sign].sun)} ${esc(C.elementLens.purpose[el2(sun)])}</p>${ch.rising ? `<p style="margin:0">Your ${ch.rising.sign} Rising is how that purpose meets the world: ${esc(C.signs[ch.rising.sign].rising.charAt(0).toLowerCase() + C.signs[ch.rising.sign].rising.slice(1))}</p>` : ""}`;
-      else body = `<p>With a ${sun.sign} Sun: ${esc(C.elementLens.decision[el2(sun)])}</p><p style="margin:0">Your ${moon.sign} Moon reminds you that ${esc(C.signs[moon.sign].moon.charAt(0).toLowerCase() + C.signs[moon.sign].moon.slice(1))}</p>`;
-      html += sec(`Through your chart · ${S.system === "vedic" ? "Vedic" : "Western"}`, body);
-    } else html += sec("Through your chart", `<p style="margin:0">Add your birth details in Profile to bring your Sun, Moon and Rising into this.</p>`);
-    html += sec(`Timing · ${esc(td.phase)} in ${esc(td.moon.sign)}`, `<p style="margin:0">${esc(C.moonThemes[td.moon.sign])} ${esc(C.phases[td.phase])}</p>`);
-    const practice = ti ? pick(ti.lib.tips, rec.ts % 97) : pick(C.journalPrompts, rec.ts % 7);
-    html += `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Try this</span><p style="margin:0">${esc(practice)}</p></div>`;
-    el.innerHTML = `${top("ask")}<span class="eyebrow">${esc(C.askAreas[area].label)}</span><h2>${esc(rec.q)}</h2><div style="margin-top:16px">${html}</div>
-      <div class="stack"><button class="btn block" id="jw">Reflect in my journal</button><button class="btn ghost block" data-go="ask">Ask another</button></div>
-      <p class="fine">Guidance for reflection, drawn from your Enneagram and astrology. Trust your own knowing first. Not medical, legal or financial advice.</p>`;
+      const el = x => C.signs[x.sign].element;
+      if (area === "love" || area === "stress") parts.push(`Your ${ch.moon.sign} Moon: ${C.signs[ch.moon.sign].moon}`);
+      else parts.push(`Your ${ch.sun.sign} Sun: ${(C.elementLens[area] || C.elementLens.purpose)[el(ch.sun)]}`);
+    }
+    parts.push(`Today the Moon is in ${td.moon.sign}. ${C.moonThemes[td.moon.sign]}`);
+    if (ti) parts.push(`**Try this:** ${pick(ti.lib.tips, Date.now() % 97)}`);
+    return parts.join("\n\n");
+  }
+  function md(t) {
+    return esc(t).split(/\n{2,}/).map(p => `<p>${p.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("");
+  }
+  function thread() {
+    S.threads = S.threads || [];
+    let t = S.threads.find(x => x.id === S.threadId);
+    if (!t) { t = { id: Date.now(), msgs: [] }; S.threads.push(t); S.threadId = t.id; }
+    return t;
+  }
+  function ask(el) {
+    const t = thread();
+    const starters = ["What do I most need to know about myself right now?", "Why do I keep getting overwhelmed?", "What do I need in a partner?", "Should I take the leap I've been considering?", "What is my purpose in this season?"];
+    const bubbles = t.msgs.map((m, i) => m.role === "user"
+      ? `<div class="msg me">${esc(m.content)}</div>`
+      : `<div class="msg ai">${md(m.content)}<div class="msgact"><button class="link" data-j="${i}">Save to journal</button></div></div>`).join("");
+    el.innerHTML = `<div class="top"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"><div>${t.msgs.length ? `<button class="link" id="nw">New conversation</button>` : ""}${(S.threads || []).filter(x => x.msgs.length && x.id !== t.id).length ? ` <button class="link" id="hs">Past</button>` : ""}</div></div>
+      ${t.msgs.length ? "" : `<span class="eyebrow">Ask Jornada</span><h2>What's on your heart?</h2><p class="muted">Ask anything about love, work, stress, purpose or a choice in front of you. Jornada answers through your Enneagram, your chart and today's Moon.</p>
+        <div class="chips" style="margin:14px 0 6px">${starters.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
+        ${!typeInfo() || !chart() ? `<p class="fine">Answers get much more personal once your Enneagram type and birth details are added in Profile.</p>` : ""}`}
+      <div class="thread" id="th">${bubbles}</div>
+      ${t.msgs.length ? `<a class="rachel" href="${esc(CFG.rachelBooking || "https://cal.com/jornada-rachel")}" target="_blank" rel="noopener"><span>Want to go deeper?</span><b>Book a session with Rachel</b></a>` : ""}
+      <div class="composer"><textarea id="q" rows="1" placeholder="Ask Jornada..."></textarea><button class="btn" id="go" aria-label="Send" disabled>Ask</button></div>
+      <p class="fine">Your question and profile are sent securely to write your answer and aren't stored by Jornada. Journal entries are never shared. For reflection, not medical, legal or financial advice.</p>`;
+    const q = el.querySelector("#q"), go_ = el.querySelector("#go"), th = el.querySelector("#th");
+    const grow = () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; go_.disabled = !q.value.trim(); };
+    q.oninput = grow;
+    go_.onclick = send;
+    q.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !go_.disabled) { e.preventDefault(); send(); } };
+    el.querySelectorAll("[data-q]").forEach(c => c.onclick = () => { q.value = c.dataset.q; send(); });
+    el.querySelectorAll("[data-j]").forEach(b => b.onclick = () => {
+      const i = +b.dataset.j, prev = t.msgs[i - 1];
+      S.journal.push({ ts: Date.now(), prompt: prev ? prev.content : "", card: "Ask Jornada", text: t.msgs[i].content }); save();
+      b.textContent = "Saved to journal"; b.disabled = true;
+    });
+    const nw = el.querySelector("#nw"); if (nw) nw.onclick = () => { S.threadId = null; save(); go("ask"); };
+    const hs = el.querySelector("#hs"); if (hs) hs.onclick = () => go("answer");
+    if (t.msgs.length) setTimeout(() => th.lastElementChild && th.lastElementChild.scrollIntoView({ block: "start" }), 50);
+    async function send() {
+      const text = q.value.trim(); if (!text) return;
+      t.msgs.push({ role: "user", content: text }); save();
+      th.insertAdjacentHTML("beforeend", `<div class="msg me">${esc(text)}</div><div class="msg ai typing"><i></i><i></i><i></i></div>`);
+      q.value = ""; grow(); go_.disabled = true;
+      th.lastElementChild.scrollIntoView({ block: "end", behavior: "smooth" });
+      let reply;
+      if (CRISIS.test(text)) {
+        reply = "I'm really glad you said something. What you're carrying sounds heavy, and you deserve real support right now, not a reading.\n\nPlease reach out to someone you trust today. In the US you can call or text **988** to reach the Suicide and Crisis Lifeline, any time, day or night. If you're in immediate danger, call **911** or your local emergency number.\n\nYou don't have to hold this alone.";
+      } else if (CFG.askEndpoint) {
+        try {
+          const r = await fetch(CFG.askEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: t.msgs.slice(-12), profile: askProfile() }) });
+          const j = await r.json().catch(() => ({}));
+          reply = j.text || (r.status === 429 ? "You've reached today's limit for questions. Come back tomorrow." : null);
+        } catch (e) { reply = null; }
+        if (!reply) reply = "I couldn't reach Jornada's guide just now, so here is a simpler reflection.\n\n" + guidedText(text);
+      } else reply = guidedText(text);
+      t.msgs.push({ role: "assistant", content: reply }); t.ts = Date.now();
+      S.threads = S.threads.filter(x => x.msgs.length).slice(-30); if (!S.threads.includes(t)) S.threads.push(t);
+      save(); go("ask");
+    }
+  }
+  function answer(el) {
+    const list = [...(S.threads || [])].filter(x => x.msgs.length).reverse();
+    el.innerHTML = `${top("ask")}<span class="eyebrow">Ask Jornada</span><h2>Past conversations</h2>
+      <div class="history">${list.map(x => `<div class="item"><span class="dot"></span><div style="flex:1"><button class="link" data-t="${x.id}" style="padding:0;text-align:left;color:#fff;text-decoration:none">${esc(x.msgs[0].content)}</button><div class="muted" style="font-size:.78rem">${new Date(x.ts || x.id).toLocaleDateString()} · ${Math.ceil(x.msgs.length / 2)} question${x.msgs.length > 2 ? "s" : ""}</div></div></div>`).join("")}</div>`;
     wire(el);
-    el.querySelector("#jw").onclick = () => go("compose", { prompt: rec.q });
+    el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { S.threadId = +b.dataset.t; save(); go("ask"); });
   }
   function weekAhead() {
     const rows = []; let last = null;
