@@ -1,6 +1,6 @@
 /* App settings. askEndpoint: the Jornada Ask server URL (Cloudflare Worker). Leave "" to use guided answers. */
 window.JORNADA_CONFIG = {
-  askEndpoint: "",
+  askEndpoint: "https://jornada-ask.gen-04c.workers.dev/",
   rachelBooking: "https://cal.com/jornada-rachel"
 };
 
