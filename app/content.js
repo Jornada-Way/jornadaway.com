@@ -210,6 +210,143 @@ window.JORNADA_CONTENT = {
     Water: "feeling and intuition"
   },
 
+  // Tarot: the Major Arcana (22). Original Jornada wording.
+  tarot: [
+    { n: "0", name: "The Fool", key: "beginnings, trust, a leap", meaning: "A new chapter opens. You don't need the whole map to take the first step.", prompt: "Where in my life am I being invited to begin again?" },
+    { n: "I", name: "The Magician", key: "will, skill, focus", meaning: "You have what you need. Gather your tools and point them at one clear aim.", prompt: "What could I create if I trusted the resources I already have?" },
+    { n: "II", name: "The High Priestess", key: "intuition, mystery, inner knowing", meaning: "The answer is quieter than your thinking mind. Listen beneath the noise.", prompt: "What do I already know that I haven't let myself admit?" },
+    { n: "III", name: "The Empress", key: "abundance, nurture, the senses", meaning: "Tend what is growing. Let beauty, rest and the body lead today.", prompt: "How can I nourish myself the way I nourish others?" },
+    { n: "IV", name: "The Emperor", key: "structure, authority, boundaries", meaning: "Order creates freedom. A clear boundary or plan will steady you.", prompt: "Where do I need stronger structure or a firmer boundary?" },
+    { n: "V", name: "The Hierophant", key: "tradition, teaching, belonging", meaning: "Wisdom passed down has something for you. Learn from a teacher or a practice.", prompt: "Which traditions support me, and which have I outgrown?" },
+    { n: "VI", name: "The Lovers", key: "choice, union, alignment", meaning: "A choice of the heart. Choose what aligns with your values, not just your wants.", prompt: "What choice would honor who I am becoming?" },
+    { n: "VII", name: "The Chariot", key: "drive, direction, willpower", meaning: "Move forward with focus. Hold opposing forces steady and keep going.", prompt: "What am I ready to move toward with my full will?" },
+    { n: "VIII", name: "Strength", key: "courage, gentleness, self-mastery", meaning: "True strength is soft. Meet what is wild in you with patience, not force.", prompt: "Where can gentleness be braver than control?" },
+    { n: "IX", name: "The Hermit", key: "solitude, reflection, inner light", meaning: "Step back to see clearly. Time alone will show you the next step.", prompt: "What would I hear if I gave myself an hour of silence?" },
+    { n: "X", name: "Wheel of Fortune", key: "cycles, change, timing", meaning: "The wheel is turning. Trust the season you are in and stay open to change.", prompt: "What cycle in my life is ending or beginning?" },
+    { n: "XI", name: "Justice", key: "truth, fairness, consequence", meaning: "Clarity and honesty matter now. Weigh things fairly, including yourself.", prompt: "Where do I need to tell the truth, or set something right?" },
+    { n: "XII", name: "The Hanged One", key: "surrender, pause, new perspective", meaning: "Stop pushing. Seeing from a new angle will move things more than effort.", prompt: "What happens if I let go instead of trying harder?" },
+    { n: "XIII", name: "Death", key: "endings, release, transformation", meaning: "Something is ending so something truer can live. Let it go with grace.", prompt: "What part of me is ready to die so I can become whole?" },
+    { n: "XIV", name: "Temperance", key: "balance, healing, integration", meaning: "Blend and soften. Moderation and patience bring healing.", prompt: "Where can I find the middle path?" },
+    { n: "XV", name: "The Devil", key: "attachment, shadow, liberation", meaning: "Notice what has a hold on you. The chains are looser than they seem.", prompt: "What pattern keeps me stuck, and what does it give me?" },
+    { n: "XVI", name: "The Tower", key: "upheaval, revelation, breakthrough", meaning: "What was built on false ground falls away. It clears space for truth.", prompt: "What structure in my life is asking to be rebuilt?" },
+    { n: "XVII", name: "The Star", key: "hope, renewal, guidance", meaning: "After the storm, hope returns. You are being guided. Keep faith.", prompt: "What gives me hope right now?" },
+    { n: "XVIII", name: "The Moon", key: "dreams, uncertainty, the unconscious", meaning: "Not everything is clear yet. Pay attention to dreams, fears and feelings.", prompt: "What is my unconscious trying to show me?" },
+    { n: "XIX", name: "The Sun", key: "joy, vitality, clarity", meaning: "Warmth and clarity shine on you. Celebrate and let yourself be seen.", prompt: "What brings me pure, uncomplicated joy?" },
+    { n: "XX", name: "Judgement", key: "awakening, calling, reckoning", meaning: "A call to rise. Review your path honestly and answer what is calling you.", prompt: "What is my life asking of me now?" },
+    { n: "XXI", name: "The World", key: "completion, wholeness, arrival", meaning: "A cycle completes. Honor how far you have come before the next journey.", prompt: "What have I completed, and how can I celebrate it?" }
+  ],
+
+  // Daily journal prompts when no card is drawn.
+  journalPrompts: [
+    "What am I grateful for today, and why?",
+    "Where did I feel most like myself this week?",
+    "What am I avoiding, and what would happen if I faced it?",
+    "What does my body need that I have been ignoring?",
+    "Who helped me recently, and how can I thank them?",
+    "What story am I telling myself that might not be true?",
+    "If I trusted myself completely, what would I do next?"
+  ],
+
+  // Compatibility by element pairing (order-free key, alphabetical).
+  elementPairs: {
+    "Fire-Fire": "Two fires make a big flame. Lots of passion and momentum; take turns leading.",
+    "Earth-Earth": "Steady and loyal. You build well together; make room for spontaneity.",
+    "Air-Air": "Endless conversation and shared ideas. Remember to come back to feelings.",
+    "Water-Water": "Deep emotional understanding. Protect each other's sensitivity and keep your own shores.",
+    "Air-Fire": "Air feeds fire. Inspiring, playful and full of ideas in motion.",
+    "Earth-Water": "Water nourishes earth. Tender, grounded and good at building a home.",
+    "Earth-Fire": "Vision meets follow-through. Respect each other's pace.",
+    "Fire-Water": "Steam. Strong chemistry and strong feelings; patience helps.",
+    "Air-Earth": "Ideas meet practicality. Each offers what the other lacks.",
+    "Air-Water": "Head meets heart. Learn each other's language for feelings."
+  },
+
+  // Enneagram pairing by center.
+  centerPairs: {
+    "Gut-Gut": "Two instinctive types. Directness comes easily; practice slowing down together.",
+    "Heart-Heart": "Two heart types. Warm and attuned; be careful not to perform for each other.",
+    "Head-Head": "Two head types. Great thinking partners; help each other get into the body.",
+    "Gut-Heart": "Instinct meets feeling. One brings grounding, the other brings warmth.",
+    "Gut-Head": "Action meets analysis. One moves, one plans; trust both.",
+    "Head-Heart": "Thinking meets feeling. A rich balance when you honor each other's way."
+  },
+
+  // "Ask Jornada": guided answers by life area.
+  askAreas: {
+    love: { label: "Love and relationships", words: ["love","partner","relationship","dating","marriage","husband","wife","boyfriend","girlfriend","crush","heart","romance","intimacy","divorce","breakup","family","friend"] },
+    work: { label: "Work and money", words: ["work","job","career","boss","business","money","company","promotion","salary","team","client","fund","startup","quit","hire","colleague","raise"] },
+    stress: { label: "Stress and emotions", words: ["stress","anxious","anxiety","overwhelm","tired","sad","angry","afraid","fear","worry","burnout","exhausted","lonely","grief","upset","depressed","calm"] },
+    purpose: { label: "Purpose and path", words: ["purpose","meaning","calling","path","soul","destiny","passion","direction","life","spiritual","become"] },
+    decision: { label: "A decision", words: ["should","decide","decision","choose","choice","option","whether","move","commit","take"] }
+  },
+
+  typeLens: {
+    love: {
+      1: "You love by improving and doing things right. Let your partner see you off duty, imperfect and playful.",
+      2: "You love by giving. The real intimacy comes when you let yourself receive and say what you need.",
+      3: "You may show love through effort and success. Your people want you, not your highlights reel.",
+      4: "You long for deep, true connection. Notice when longing for what is missing hides what is already here.",
+      5: "You love through loyalty and quiet presence. Share your inner world before you feel fully ready.",
+      6: "You are a devoted partner who scans for what could go wrong. Trust is built by small risks, not guarantees.",
+      7: "You bring joy and adventure. Love deepens when you stay through the boring and the hard parts too.",
+      8: "You protect fiercely. The bravest move for you is letting someone see you soft.",
+      9: "You create harmony and ease. Your partner needs your real preferences, even when they cause a ripple."
+    },
+    work: {
+      1: "You bring integrity and high standards. Watch for doing everyone's work because no one does it right.",
+      2: "You lift the people around you. Make sure your own goals get the same care you give others'.",
+      3: "You are built to achieve. Ask whether this goal is yours or just impressive.",
+      4: "You need work with meaning and beauty. Your originality is an asset; consistency makes it land.",
+      5: "You bring depth and expertise. Share your knowledge sooner; the world needs your thinking.",
+      6: "You are reliable and see risks others miss. Back your own judgment instead of waiting for permission.",
+      7: "You generate ideas and energy. Pick the one that matters most and finish it before the next shiny thing.",
+      8: "You lead and make things happen. Let others carry real responsibility so your strength builds strength.",
+      9: "You bring calm and see every side. Name your priority and give it your energy first."
+    },
+    stress: {
+      1: "Under stress you tighten and criticize, yourself most of all. Loosen one standard today on purpose.",
+      2: "Under stress you over-give and then feel unseen. Pause and ask what you need before you help.",
+      3: "Under stress you push harder and feel less. Stop, breathe, and let yourself feel what is underneath.",
+      4: "Under stress you sink into the feeling. Move your body and do one small, concrete thing.",
+      5: "Under stress you withdraw to conserve energy. Reach out to one safe person instead of retreating.",
+      6: "Under stress your mind races through worst cases. Ground in your body and ask what is actually true now.",
+      7: "Under stress you get busy and distracted. Sit with the uncomfortable feeling for five minutes.",
+      8: "Under stress you get louder and more controlling. Notice the hurt or fear beneath the force.",
+      9: "Under stress you go numb and put things off. Take one small action to wake up your energy."
+    },
+    purpose: {
+      1: "Your purpose grows from your sense of what is right. It asks you to serve with joy, not obligation.",
+      2: "Your purpose lives in genuine care. It ripens when you include yourself in the circle of love.",
+      3: "Your purpose is to show what is possible. It becomes real when it reflects who you are, not what sells.",
+      4: "Your purpose is to bring depth and beauty to the world. Your wounds are part of your gift.",
+      5: "Your purpose is to understand and share wisdom. Let your knowledge become lived experience.",
+      6: "Your purpose is to build trust and belonging. It begins with trusting yourself.",
+      7: "Your purpose is to bring joy and possibility. It deepens when you commit to one path.",
+      8: "Your purpose is to protect and empower. It is fulfilled when your power serves the vulnerable.",
+      9: "Your purpose is to bring wholeness and peace. It starts with showing up fully for your own life."
+    },
+    decision: {
+      1: "Check whether you are choosing what is right or just what is safe from criticism.",
+      2: "Ask what you want, separate from what would please or help others.",
+      3: "Ask which option you would choose if no one would ever know.",
+      4: "Notice if you are drawn to the option that feels special. Ask which is truly nourishing.",
+      5: "You may want more information. You probably have enough to choose.",
+      6: "Your doubt is not a no. Ask what your gut says before your mind starts its list.",
+      7: "Ask which option you would choose if you could not keep the other open.",
+      8: "Pause before you push. Ask what you would choose if you did not need to be in control.",
+      9: "Your preference matters. Notice which option your body leans toward."
+    }
+  },
+
+  // How each element meets each area.
+  elementLens: {
+    love: { Fire: "You need passion, play and freedom in love.", Earth: "You need loyalty, touch and steady presence.", Air: "You need conversation, friendship and space.", Water: "You need emotional depth, safety and tenderness." },
+    work: { Fire: "You do your best work leading, starting and inspiring.", Earth: "You do your best work building, refining and seeing things through.", Air: "You do your best work connecting, communicating and designing ideas.", Water: "You do your best work through empathy, intuition and care." },
+    stress: { Fire: "Move it out: walk, dance, sweat.", Earth: "Get grounded: nature, food, routine, sleep.", Air: "Talk it through or write it down to clear your mind.", Water: "Let yourself feel and rest: water, music, solitude." },
+    purpose: { Fire: "You are here to spark and lead.", Earth: "You are here to build what lasts.", Air: "You are here to connect and awaken minds.", Water: "You are here to heal and feel deeply." },
+    decision: { Fire: "Trust your first instinct, then check it isn't impatience.", Earth: "Choose what you can sustain over time.", Air: "Talk it through with someone you trust, then decide.", Water: "Notice how each option feels in your body." }
+  },
+
   // Mood check-in scale.
   moods: [
     { id: 1, label: "Heavy", note: "Be gentle with yourself today." },
