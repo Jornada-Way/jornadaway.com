@@ -171,17 +171,10 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("resize", close);
 })();
 
-/* Booking and payment: Cal.com scheduling, Stripe Payment Links, Venmo fallback */
+/* Booking: Cal.com scheduling for Rachel (no Stripe payment at booking) */
 (function () {
-  const PAY = {
-    "rachel-guide-session": "https://buy.stripe.com/5kQdR2apw1vfdV22fU87K00",
-    "rachel-3-month": "https://buy.stripe.com/fZu6oAapw8XHeZ69Im87K01",
-    "rachel-6-month": "https://buy.stripe.com/eVqeV6418a1L2ck3jY87K02",
-    "scarlet-tarot": "https://buy.stripe.com/9B67sE0OW7TD4ksdYC87K03"
-  };
   const RACHEL = {
-    book: "https://cal.com/jornada-rachel",
-    venmo: "https://venmo.com/u/Rachel-Burke-36"
+    book: "https://cal.com/jornada-rachel"
   };
   function btn(cls, href, text) {
     const a = document.createElement("a");
@@ -193,25 +186,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".offer a[data-offering]").forEach((inq) => {
     const slug = inq.dataset.offering;
     const isRachel = slug.indexOf("rachel-") === 0 && slug !== "rachel-retreat";
-    const pay = PAY[slug];
-    if (!pay && !isRachel) return;
+    if (!isRachel) return;
     const row = document.createElement("div");
     row.className = "offer-actions";
     inq.parentNode.insertBefore(row, inq);
-    if (isRachel) {
-      row.appendChild(btn("btn-primary", RACHEL.book, "Book Online"));
-      if (pay) row.appendChild(btn("btn-ghost", pay, "Pay Now"));
-      else row.appendChild(inq);
-      const alt = document.createElement("p");
-      alt.className = "pay-alt";
-      alt.innerHTML = 'Card not working? <a href="' + RACHEL.venmo + '" target="_blank" rel="noopener">Pay Rachel on Venmo</a>' +
-        (pay ? ' · <a href="' + inq.getAttribute("href") + '">Ask a question</a>' : "");
-      row.after(alt);
-      if (pay) inq.remove();
-    } else {
-      row.appendChild(btn("btn-primary", pay, "Book and Pay"));
-      row.appendChild(inq);
-    }
+    row.appendChild(btn("btn-primary", RACHEL.book, "Book Online"));
+    row.appendChild(inq);
   });
   document.querySelectorAll('a[href="mailto:rachel@jornadaway.com"]').forEach((c) => {
     if (c.closest(".offer, .contact-menu, footer")) return;
