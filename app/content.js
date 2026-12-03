@@ -1,3 +1,9 @@
+/* App settings. askEndpoint: the Jornada Ask server URL (Cloudflare Worker). Leave "" to use guided answers. */
+window.JORNADA_CONFIG = {
+  askEndpoint: "",
+  rachelBooking: "https://cal.com/jornada-rachel"
+};
+
 /* Jornada content library: curated, editable copy that the app combines into daily guidance.
    Edit freely. Keep the voice warm, plain and grounded. */
 window.JORNADA_CONTENT = {
