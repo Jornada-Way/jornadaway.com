@@ -13,7 +13,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .shell { position: relative; max-width: 460px; min-height: 100vh; margin: 0 auto; background: rgba(19,19,19,.9); backdrop-filter: blur(6px); box-shadow: 0 0 60px rgba(0,0,0,.5); display: flex; flex-direction: column; }
 @media (min-width: 520px) { .shell { min-height: calc(100vh - 48px); margin: 24px auto; border-radius: 28px; } .tabs { bottom: 24px; border-radius: 0 0 28px 28px; } }
 .view { flex: 1; padding: 26px 22px 110px; overflow-y: auto; }
-.tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 460px; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(13,15,17,.96); border-top: 1px solid rgba(255,255,255,.08); padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); }
+.tabs { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 460px; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(13,15,17,.96); border-top: 1px solid rgba(255,255,255,.08); padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); }
 .tabs[hidden] { display: none; }
 .tabs button { background: none; border: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--sans); font-size: .72rem; color: var(--g3); padding: 6px 0; }
 .tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -132,3 +132,18 @@ textarea.f { width: 100%; min-height: 90px; background: rgba(255,255,255,.07); b
 .fine { font-size: .75rem; color: var(--g3); text-align: center; margin-top: 18px; line-height: 1.5; }
 .fade { animation: fade .35s ease; }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Tarot */
+.deck { position: relative; display: block; width: 190px; height: 300px; margin: 34px auto 10px; background: none; border: 0; }
+.deck span { position: absolute; inset: 0; border-radius: 16px; background: linear-gradient(160deg, #1b3a50, #131313); border: 1px solid rgba(159,220,207,.35); }
+.deck span:nth-child(1) { transform: rotate(-6deg) translate(-8px, 4px); }
+.deck span:nth-child(2) { transform: rotate(4deg) translate(6px, 2px); }
+.deck .face { display: grid; place-items: center; box-shadow: 0 10px 40px rgba(0,0,0,.5); transition: transform .2s; }
+.deck:hover .face { transform: translateY(-6px); }
+.deck .face img { width: 70px; opacity: .9; }
+.tcard { width: 180px; height: 290px; margin: 10px auto 18px; border-radius: 16px; background: var(--exp); color: var(--night); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 18px 12px; box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+.tcard small { font-family: var(--serif); font-size: 1.3rem; }
+.tcard img { width: 80px; filter: brightness(0.25); }
+.tcard b { font-family: var(--serif); font-weight: 400; font-size: 1.25rem; text-align: center; }
+details.card summary::-webkit-details-marker { display: none; }
+details[open] summary .link { visibility: hidden; }
