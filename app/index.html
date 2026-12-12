@@ -17,8 +17,10 @@
   <main id="view" class="view" aria-live="polite"></main>
   <nav id="tabs" class="tabs" hidden>
     <button data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>Today</span></button>
+    <button data-tab="astro"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v4.5M12 16.5V21M3 12h4.5M16.5 12H21"/></svg><span>Astrology</span></button>
+    <button data-tab="ennea"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3 19.8 16.5H4.2Z"/><path d="M17.8 5.1 6.2 18.9M6.2 5.1l11.6 13.8M3.1 10.4h17.8"/></svg><span>Enneagram</span></button>
+    <button data-tab="design"><svg viewBox="0 0 24 24"><path d="M12 2.5l3.2 4.6H8.8z"/><path d="M12 9.5l3.2 3.2-3.2 3.2-3.2-3.2z"/><rect x="9.2" y="17.6" width="5.6" height="4" rx=".7"/><path d="M12 7.1v2.4M12 15.9v1.7"/></svg><span>Design</span></button>
     <button data-tab="ask"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1V13M12 15.5v.1"/></svg><span>Ask</span></button>
-    <button data-tab="tarot"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8l1.5 3 3 .5-2.2 2 .6 3-2.9-1.5L9.1 16.5l.6-3-2.2-2 3-.5z"/></svg><span>Tarot</span></button>
     <button data-tab="journal"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg><span>Journal</span></button>
     <button data-tab="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Profile</span></button>
   </nav>
@@ -26,7 +28,9 @@
 <script src="vendor/astronomy.browser.min.js"></script>
 <script src="../assets/js/enneagram-data.js"></script>
 <script src="content.js"></script>
+<script src="astro-content.js"></script>
 <script src="astro.js"></script>
+<script src="hd.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
