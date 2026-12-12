@@ -1,7 +1,8 @@
 /* Jornada web app (prototype). All data stays in this browser (localStorage). */
 (function () {
   const E = window.JORNADA_ENNEAGRAM, C = window.JORNADA_CONTENT, Astro = window.JornadaAstro;
-  const KEY = "jornada.app.v1";
+  const LEGACY_KEY = "jornada.app.v1";
+  let KEY = LEGACY_KEY + ".signed-out";
   const view = document.getElementById("view"), tabs = document.getElementById("tabs");
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const PART = 12, NQ = E.questions.length, PARTS = Math.ceil(NQ / PART);
@@ -10,11 +11,8 @@
 
   // ---------- state ----------
   function blank() { return { profile: {}, ennea: { answers: new Array(NQ).fill(null) }, system: "tropical", checkins: [], journal: [], tarot: {}, people: [], asks: [], onboarded: false }; }
-  let S;
-  try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = blank(); }
-  if (!S.ennea.answers || S.ennea.answers.length !== NQ) S.ennea.answers = new Array(NQ).fill(null);
-  S.journal = S.journal || []; S.tarot = S.tarot || {}; S.people = S.people || []; S.asks = S.asks || [];
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  let S = blank();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudSave(); };
 
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const dayOfYear = (d = new Date()) => Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
@@ -47,11 +45,11 @@
 
   // ---------- routing ----------
   function go(name, arg) {
-    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer, astro, resources, ennea, design };
+    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer, astro, resources, ennea, design, auth, newpass, plan, admin };
     view.scrollTop = 0; window.scrollTo(0, 0);
-    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer", "astro", "resources", "ennea", "design", "result"].includes(name);
+    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer", "astro", "resources", "ennea", "design", "result", "plan", "admin"].includes(name);
     tabs.hidden = !main;
-    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "astro", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal", resources: "profile", tarot: "today", result: "ennea" }[name] || name)));
+    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "astro", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal", resources: "profile", tarot: "today", result: "ennea", plan: "profile", admin: "profile" }[name] || name)));
     view.innerHTML = "";
     const el = document.createElement("div"); el.className = "fade"; view.appendChild(el);
     screens[name](el, arg);
@@ -357,9 +355,27 @@
     if (!t) { t = { id: Date.now(), msgs: [] }; S.threads.push(t); S.threadId = t.id; }
     return t;
   }
+  // Send a question to the server. Server counts usage, folds long threads into a summary and returns the answer.
+  async function askServer(t, text, opts) {
+    const from = t.sentFrom || 0;
+    const deep = /whole chart|full chart|in-depth|in depth/i.test(text);
+    const r = await api("/ask", { messages: t.msgs.slice(from), summary: t.summary || "", profile: askProfile(), mode: opts.mode || "ask", deep });
+    if (r.ok) {
+      if (r.j.folded) { t.summary = r.j.summary; t.sentFrom = from + r.j.folded; }
+      if (ME && ME.usage && r.j.limit) { ME.usage.used = r.j.used; ME.usage.limit = r.j.limit; }
+      return r.j.text || null;
+    }
+    if (r.status === 402) {
+      if (ME && ME.usage) ME.usage.used = ME.usage.limit;
+      return `${r.j.text || "You've reached this month's limit."}\n\n${r.j.plan === "free" ? "Members can ask up to " + ((ME && ME.config && ME.config.plans.member.askLimitPerMonth) || 100) + " questions a month. Your free questions come back on the 1st." : "Your questions come back on the 1st of the month."}`;
+    }
+    if (r.status === 401) { go("auth"); return null; }
+    return null;
+  }
+  const askMeter = () => { if (!ME || !ME.usage) return ""; const left = Math.max(0, ME.usage.limit - ME.usage.used); return `<p class="meter">${left} of ${ME.usage.limit} questions left this month${!isMember() ? ` · <button class="link" data-go="plan" style="padding:0">More with Member</button>` : ""}</p>${left === 0 && !isMember() ? `<div class="card glow"><p style="margin:0 0 12px">You've used this month's free questions. Become a Member for up to ${(ME.config && ME.config.plans.member.askLimitPerMonth) || 100} questions a month and answers that remember your check-ins.</p><button class="btn" data-go="plan">See membership</button></div>` : ""}`; };
   function ask(el) {
     const t = thread();
-    const starters = ["What do I most need to know about myself right now?", "Why do I keep getting overwhelmed?", "What do I need in a partner?", "Should I take the leap I've been considering?", "What is my purpose in this season?"];
+    const starters = (isMember() ? ["Give me an in-depth reading of my whole chart"] : []).concat(["What do I most need to know about myself right now?", "Why do I keep getting overwhelmed?", "What do I need in a partner?", "Should I take the leap I've been considering?", "What is my purpose in this season?"]);
     const bubbles = t.msgs.map((m, i) => m.role === "user"
       ? `<div class="msg me">${esc(m.content)}</div>`
       : `<div class="msg ai">${md(m.content)}<div class="msgact"><button class="link" data-j="${i}">Save to journal</button></div></div>`).join("");
@@ -369,6 +385,7 @@
         ${!typeInfo() || !chart() ? `<p class="fine">Answers get much more personal once your Enneagram type and birth details are added in Profile.</p>` : ""}`}
       <div class="thread" id="th">${bubbles}</div>
       ${t.msgs.length ? `<a class="rachel" href="${esc(CFG.rachelBooking || "https://cal.com/jornada-rachel")}" target="_blank" rel="noopener"><span>Want to go deeper?</span><b>Book a session with Rachel</b></a>` : ""}
+      ${askMeter()}
       <div class="composer"><textarea id="q" rows="1" placeholder="Ask Jornada..."></textarea><button class="btn" id="go" aria-label="Send" disabled>Ask</button></div>
       <p class="fine">Your question and profile are sent securely to write your answer and aren't stored by Jornada. Journal entries are never shared. For reflection, not medical, legal or financial advice.</p>`;
     const q = el.querySelector("#q"), go_ = el.querySelector("#go"), th = el.querySelector("#th");
@@ -394,12 +411,8 @@
       let reply;
       if (CRISIS.test(text)) {
         reply = "I'm really glad you said something. What you're carrying sounds heavy, and you deserve real support right now, not a reading.\n\nPlease reach out to someone you trust today. In the US you can call or text **988** to reach the Suicide and Crisis Lifeline, any time, day or night. If you're in immediate danger, call **911** or your local emergency number.\n\nYou don't have to hold this alone.";
-      } else if (CFG.askEndpoint) {
-        try {
-          const r = await fetch(CFG.askEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: t.msgs.slice(-12), profile: askProfile() }) });
-          const j = await r.json().catch(() => ({}));
-          reply = j.text || (r.status === 429 ? "You've reached today's limit for questions. Come back tomorrow." : null);
-        } catch (e) { reply = null; }
+      } else if (CFG.apiBase) {
+        try { reply = await askServer(t, text, {}); } catch (e) { reply = null; }
         if (!reply) reply = "I couldn't reach Jornada's guide just now, so here is a simpler reflection.\n\n" + guidedText(text);
       } else reply = guidedText(text);
       t.msgs.push({ role: "assistant", content: reply }); t.ts = Date.now();
@@ -423,11 +436,11 @@
       last = m;
     }
     let w; try { w = weekSummary(); } catch (e) { w = { text: "", lines: [], today: [], todayColl: [] }; }
-    const tr = w.today.map(t => `<div class="kv2"><b>${g(t.transit)} ${esc(tdesc(t))}</b><span>${esc((pairOf(t.transit, t.natal) || [AX.aspects[t.key].text])[0])}</span></div>`).join("")
+    const tr = !isMember() ? "" : w.today.map(t => `<div class="kv2"><b>${g(t.transit)} ${esc(tdesc(t))}</b><span>${esc((pairOf(t.transit, t.natal) || [AX.aspects[t.key].text])[0])}</span></div>`).join("")
       + w.todayColl.map(c => `<div class="kv2"><b>${g(c.a)} ${esc(cdesc(c))} <span class="tag">all</span></b><span>${esc((pairOf(c.a, c.b) || ["", ""])[1])}</span></div>`).join("");
     return `<details class="card week-ahead"><summary class="row" style="cursor:pointer;list-style:none"><span class="eyebrow" style="margin:0">Your week ahead</span><span class="link" style="padding:0">Open</span></summary>
       <h3 style="margin:14px 0 6px">The week in brief</h3><p style="margin:0 0 8px">${esc(w.text)}</p>${w.lines.map(l => `<p class="muted" style="margin:0 0 8px">${esc(l)}</p>`).join("")}
-      ${tr ? `<h3 style="margin:18px 0 2px">Today's transits</h3>${tr}<button class="link" id="trn" style="padding:8px 0 0">All transits and tips</button>` : `<p class="fine">Add your birth details to see your personal transits.</p>`}
+      ${tr ? `<h3 style="margin:18px 0 2px">Today's transits</h3>${tr}<button class="link" id="trn" style="padding:8px 0 0">All transits and tips</button>` : !isMember() ? `<h3 style="margin:18px 0 2px">Today's transits</h3><p class="muted" style="margin:4px 0 0">Members see how today's planets touch their chart. <button class="link" data-go="plan" style="padding:0">See membership</button></p>` : `<p class="fine">Add your birth details to see your personal transits.</p>`}
       <h3 style="margin:18px 0 2px">The Moon this week</h3><p class="muted" style="margin:4px 0 4px">The Moon changes sign every two to three days, shifting the emotional weather.</p>${rows.join("")}</details>`;
   }
   function tarot(el) {
@@ -480,6 +493,7 @@
     try { return Astro.chart({ date: pp.date, time: pp.time || null, zone: pp.place ? pp.place.zone : "UTC", lat: pp.place ? pp.place.lat : null, lon: pp.place ? pp.place.lon : null }, S.system); } catch (e) { return null; }
   }
   function person(el) {
+    if (!isMember()) { el.innerHTML = `${top("profile")}<span class="eyebrow">Friends and compatibility</span><h2>Add someone</h2>${locked("Friends and compatibility", "Compare your charts side by side and see a friendship overview drawn from both Enneagram types and both charts.")}`; return wire(el); }
     let place = null, type = null;
     el.innerHTML = `${top("profile")}<span class="eyebrow">Compatibility</span><h2>Add someone</h2><p class="muted">A partner, friend or family member. Only you can see this.</p>
       <label class="f" for="pn">Name</label><input class="f" id="pn">
@@ -497,6 +511,7 @@
     sv.onclick = () => { const id = Date.now(); S.people.push({ id, name: pn.value.trim(), date: pd.value, time: pt.value || "", place, type }); save(); go("match", id); };
   }
   function match(el, id) {
+    if (!isMember()) return person(el);
     const pp = S.people.find(x => x.id === id); if (!pp) return go("profile");
     const me = chart(), them = personChart(pp), ti = typeInfo();
     const line = (label, a, b) => { const ea = C.signs[a.sign].element, eb = C.signs[b.sign].element; return `<div class="place"><span class="eyebrow">${label}</span><h3>${a.sign} &amp; ${b.sign}<span>${ea} · ${eb}</span></h3><p style="margin:6px 0 0">${esc(C.elementPairs[pairKey(ea, eb)])}</p></div>`; };
@@ -530,7 +545,7 @@
   const g = k => (AX.glyph[k] || k) + (AX.glyph[k] && AX.glyph[k].length === 1 ? "︎" : "");
   const pname = k => k === "Node" ? (S.system === "vedic" ? "Rahu (North Node)" : "North Node") : k === "SouthNode" ? (S.system === "vedic" ? "Ketu (South Node)" : "South Node") : (S.system === "vedic" && AX.vedicName[k] ? `${k} (${AX.vedicName[k]})` : k);
   const sname = s => S.system === "vedic" ? `${s} (${AX.sanskrit[s]})` : s;
-  const pairOf = (a, b) => { const o = PL_ORDER.concat(["Ascendant", "Midheaven"]); const k = [a, b].sort((x, y) => o.indexOf(x) - o.indexOf(y)).join("-"); return AX.pairs[k]; };
+  const pairOf = (a, b) => { const o = PL_ORDER.concat(["Ascendant", "Midheaven"]); const k = [a, b].sort((x, y) => o.indexOf(x) - o.indexOf(y)).join("-"); return (AX.pairs || {})[k]; };
   const ASP_COL = { conj: "#E8C77A", hard: "#E58B6B", soft: "#9FDCCF" };
   const fmtDeg = p => `${p.degree}°${String(p.minute || 0).padStart(2, "0")}'`;
 
@@ -668,7 +683,8 @@
     if (!d) {
       el.innerHTML = head + `<span class="eyebrow">Astrology</span><h2>Add your birth details</h2><p>Your full chart and transits come from your birth date, time and place.</p><button class="btn" id="addb">Add birth details</button>`;
       el.querySelector("#addb").onclick = () => go("birth", true);
-    } else if (tab === "chart") el.innerHTML = head + astroChart(d);
+    } else if (tab === "chart") el.innerHTML = head + (isMember() ? astroChart(d) : astroChartBasic(d));
+    else if (!isMember()) el.innerHTML = head + locked(tab === "transits" ? "Your transits" : tab === "tips" ? "Tips for the sky right now" : "Ask about your transits", tab === "transits" ? "See how today's planets touch your chart, with archetypes to watch for in dreams, at work and in your relationships." : tab === "tips" ? "Practical guidance drawn from your personal transits and the collective sky, updated daily." : "Ask questions about your transits and get answers drawn from your full chart.");
     else if (tab === "transits") el.innerHTML = head + astroTransits(d);
     else if (tab === "tips") el.innerHTML = head + `<span class="eyebrow">Tips for now</span><h2>Working with the sky</h2><p class="muted">Drawn from your personal transits and the collective sky today.</p>${tipsList(d).map(t => `<div class="card tipcard"><span class="eyebrow">${esc(t.h)}</span><p style="margin:0">${esc(t.b)}</p></div>`).join("")}<button class="link" data-res>Resources for going deeper</button>`;
     else return astroAsk(el, head, d);
@@ -679,6 +695,16 @@
     el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.system = b.dataset.s; save(); go("astro", astro.cur); });
     el.querySelectorAll("[data-res]").forEach(b => b.onclick = () => go("resources"));
     const ab = el.querySelector("#addb2"); if (ab) ab.onclick = () => go("birth", true);
+  }
+  function astroChartBasic(d) {
+    const ch = d.ch, p = S.profile;
+    const pl = (label, x, kind) => `<div class="place"><span class="eyebrow">${label}</span><h3>${x.sign}<span>${x.degree}° · ${C.signs[x.sign].element} · ${C.signs[x.sign].mode}</span></h3><p style="margin:6px 0 0">${esc(C.signs[x.sign][kind])}</p><p class="muted" style="margin:6px 0 0">Themes: ${esc(C.signs[x.sign].key)}</p></div>`;
+    return `<span class="eyebrow">Your birth chart</span><h2>${esc(p.name || "Your")}${p.name ? "'s" : ""} Big Three</h2>
+      <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? "" : " · " + esc(p.time)}</p>
+      <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : `<div class="place"><span class="eyebrow">Rising</span><p>Add your birth time to calculate your Rising sign and houses.</p></div>`}</div>
+      ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
+      ${locked("Your full chart wheel", "See every planet, your aspects and the archetypes behind them, drawn as a full birth chart wheel.")}
+      <p class="fine">${S.system === "vedic" ? "Vedic (sidereal) positions use the Lahiri ayanamsa." : "Western (tropical) zodiac with Whole Sign houses."}</p>`;
   }
   function astroChart(d) {
     const ch = d.ch, p = S.profile;
@@ -727,6 +753,7 @@
     el.innerHTML = head + `${t.msgs.length ? "" : `<span class="eyebrow">Ask about your transits</span><h2>Make the most of this sky</h2><p class="muted">Questions are answered from your chart, your personal transits and the collective sky, with archetypal symbols to watch for in dreams, deep states and the people around you.</p>`}
       <div class="chips" style="margin:12px 0 6px">${(t.msgs.length ? sug.slice(0, 2) : sug).map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
       <div class="thread" id="th">${bubbles}</div>
+      ${askMeter()}
       <div class="composer"><textarea id="q" rows="1" placeholder="Ask about a transit..."></textarea><button class="btn" id="go" aria-label="Send" disabled>Ask</button></div>
       <p class="fine">For reflection and self-awareness. Astrology describes archetypal themes, not fixed outcomes.</p>`;
     wire(el); astroWire(el);
@@ -743,11 +770,8 @@
       q.value = ""; grow(); go_.disabled = true;
       let reply = null;
       if (CRISIS.test(text)) reply = "I'm really glad you said something. You deserve real support right now, not a reading.\n\nIn the US you can call or text **988** any time. If you're in immediate danger, call **911**.";
-      else if (CFG.askEndpoint) {
-        try {
-          const r = await fetch(CFG.askEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: "astro", messages: t.msgs.slice(-10), profile: askProfile() }) });
-          const j = await r.json().catch(() => ({})); reply = j.text || (r.status === 429 ? "You've reached today's limit for questions. Come back tomorrow." : null);
-        } catch (e) { reply = null; }
+      else if (CFG.apiBase) {
+        try { reply = await askServer(t, text, { mode: "astro" }); } catch (e) { reply = null; }
       }
       if (!reply) reply = astroGuided(text, d);
       t.msgs.push({ role: "assistant", content: reply });
@@ -766,6 +790,7 @@
   }
 
   function resources(el) {
+    if (!isMember()) { el.innerHTML = `${top("profile")}<span class="eyebrow">Go deeper</span><h2>Resources</h2>${locked("The Jornada library", "The books, journals and teachers behind Jornada's approach to archetypal astrology, Vedic astrology and the Enneagram.")}`; return wire(el); }
     el.innerHTML = `${top("profile")}<span class="eyebrow">Go deeper</span><h2>Resources</h2><p class="muted">The books, journals and teachers behind Jornada's approach to archetypal astrology, Vedic astrology and the Enneagram.</p>
       <input class="f" id="rq" placeholder="Search by title or author">
       <div id="rl"></div>`;
@@ -814,7 +839,7 @@
         <div class="kv"><span>Wings</span><span>${wings.map(w => `${w} · ${esc(E.types[w].name)}`).join("<br>")}</span></div>
         <p class="muted" style="margin:10px 0 0">Notice the qualities of ${E.types[grow].name.replace(/^The /, "the ")} showing up when you feel secure, and the habits of ${E.types[stress].name.replace(/^The /, "the ")} when you are stretched thin.</p></div>
       ${ti.sub ? `<div class="card"><span class="eyebrow">Path of growth</span><p style="margin:0">${esc(ti.sub.growth)}</p></div>` : ""}
-      <div class="card"><span class="eyebrow">Practices for your type</span>${ti.lib.tips.slice(0, 5).map(x => `<div class="kv2"><span style="color:var(--g2);margin:0">${esc(x)}</span></div>`).join("")}</div>
+      <div class="card"><span class="eyebrow">Practices for your type</span>${ti.lib.tips.slice(0, isMember() ? 5 : 2).map(x => `<div class="kv2"><span style="color:var(--g2);margin:0">${esc(x)}</span></div>`).join("")}${isMember() ? "" : `<p class="muted" style="margin:10px 0 0">Members see every practice for their type. <button class="link" data-go="plan" style="padding:0">See membership</button></p>`}</div>
       ${aff ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Today's affirmation</span><p style="margin:0;font-family:var(--serif);font-size:1.3rem">${esc(aff)}</p></div>` : ""}
       <h3 class="sec">Go deeper</h3>
       <div class="card">
@@ -889,6 +914,7 @@
     try { hdData.v = window.JornadaHD.compute(Astro.localToUTC(p.date, p.time, p.place.zone)); hdData.k = k; return hdData.v; } catch (e) { return null; }
   }
   function design(el) {
+    if (!isMember()) { el.innerHTML = `${top()}<span class="eyebrow">Human Design</span><h2>Your bodygraph</h2><p class="muted">Your Type, Strategy, Authority and Profile, calculated from your exact birth moment.</p>${locked("Human Design", "See your bodygraph, defined centers and channels, and how to make decisions in a way that fits your design.")}`; return wire(el); }
     const hd = hdData();
     if (!hd) {
       el.innerHTML = `${top()}<span class="eyebrow">Human Design</span><h2>Your bodygraph</h2><p>Human Design needs your exact birth date, time and place, because one activation can change in a matter of hours.</p><button class="btn" id="addb">${S.profile.date ? "Add your birth time" : "Add birth details"}</button>`;
@@ -954,9 +980,195 @@
     return out;
   }
 
+  // ---------- Accounts, plans and billing ----------
+  let SB = null, ME = null, USER = null, cloudTimer = null;
+  const API = p => (CFG.apiBase || "").replace(/\/$/, "") + p;
+  async function api(path, body) {
+    const sess = SB ? (await SB.auth.getSession()).data.session : null;
+    const r = await fetch(API(path), { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", Authorization: "Bearer " + (sess ? sess.access_token : "") }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, j };
+  }
+  const isMember = () => !!(ME && ME.plan === "member");
+  function cloudSave() {
+    if (!SB || !USER) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => { SB.from("user_state").upsert({ user_id: USER.id, data: S }).then(() => {}, () => {}); }, 1200);
+  }
+  async function refreshMe() { try { const r = await api("/me"); if (r.ok) ME = r.j; } catch (e) {} return ME; }
+  async function loadPremium() { if (!isMember() || AX.planets) return; try { const r = await api("/content/astro"); if (r.ok) Object.assign(AX, r.j); } catch (e) {} }
+  const hasData = o => !!(o && (o.onboarded || (o.profile && o.profile.date) || (o.checkins && o.checkins.length) || (o.journal && o.journal.length)));
+  function normalize() {
+    if (!S.ennea || !S.ennea.answers || S.ennea.answers.length !== NQ) S.ennea = Object.assign({}, S.ennea, { answers: new Array(NQ).fill(null) });
+    S.journal = S.journal || []; S.tarot = S.tarot || {}; S.people = S.people || []; S.asks = S.asks || []; S.checkins = S.checkins || [];
+  }
+  const locked = (title, text) => `<div class="card glow lock"><span class="eyebrow">Member</span><h3 style="margin:4px 0 6px">${esc(title)}</h3><p class="muted" style="margin:0 0 14px">${esc(text)}</p><button class="btn" data-go="plan">See membership</button></div>`;
+  const usageLine = () => ME && ME.usage ? `${Math.max(0, ME.usage.limit - ME.usage.used)} of ${ME.usage.limit} questions left this month` : "";
+
+  async function boot() {
+    if (!window.supabase || !CFG.supabaseUrl) { view.innerHTML = `<div class="fade"><p style="padding:40px 0">Jornada couldn't load. Please check your connection and refresh.</p></div>`; return; }
+    SB = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce" } });
+    SB.auth.onAuthStateChange((ev, session) => {
+      if (ev === "SIGNED_OUT") { USER = null; ME = null; S = blank(); go("auth"); }
+      if (ev === "PASSWORD_RECOVERY") go("newpass");
+    });
+    view.innerHTML = `<div class="fade loading"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></div>`;
+    const { data } = await SB.auth.getSession();
+    if (!data.session) return go("auth");
+    await enterAccount(data.session.user);
+  }
+  async function enterAccount(user) {
+    USER = user;
+    view.innerHTML = `<div class="fade loading"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"><p class="muted">Opening your Jornada...</p></div>`;
+    let legacy = null; try { legacy = JSON.parse(localStorage.getItem(LEGACY_KEY)); } catch (e) {}
+    let row = null; try { row = (await SB.from("user_state").select("data").eq("user_id", user.id).maybeSingle()).data; } catch (e) {}
+    let migrated = false;
+    if (row && hasData(row.data)) S = Object.assign(blank(), row.data);
+    else if (hasData(legacy)) {
+      S = Object.assign(blank(), legacy);
+      const up = await SB.from("user_state").upsert({ user_id: user.id, data: S, migrated_from_device: true });
+      if (!up.error) { localStorage.removeItem(LEGACY_KEY); migrated = true; }
+    } else {
+      let cached = null; try { cached = JSON.parse(localStorage.getItem(LEGACY_KEY + "." + user.id)); } catch (e) {}
+      S = hasData(cached) ? Object.assign(blank(), cached) : blank();
+    }
+    normalize();
+    KEY = LEGACY_KEY + "." + user.id;
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    await refreshMe(); await loadPremium();
+    const q = new URLSearchParams(location.search);
+    if (q.get("billing") || location.hash === "#plan") return go("plan", q.get("billing") || "");
+    if (migrated) S.migratedNote = true;
+    go(S.onboarded ? "today" : "welcome");
+  }
+
+  function auth(el, mode) {
+    mode = mode || "signin";
+    const redirect = location.origin + location.pathname;
+    el.innerHTML = `<div class="authbox"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada">
+      <h1>${mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back"}</h1>
+      <p class="muted">${mode === "signup" ? "Your Jornada lives in your account, so it's with you on every device." : mode === "reset" ? "We'll email you a link to set a new password." : "Sign in to continue your journey."}</p>
+      ${CFG.googleSignIn && mode !== "reset" ? `<button class="btn ghost block" id="gg">Continue with Google</button><div class="or"><span>or</span></div>` : ""}
+      <label class="f" for="ae">Email</label><input class="f" id="ae" type="email" autocomplete="email" inputmode="email">
+      ${mode !== "reset" ? `<label class="f" for="ap">Password</label><input class="f" id="ap" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" minlength="8">` : ""}
+      <button class="btn block" id="go" style="margin-top:18px">${mode === "signup" ? "Create account" : mode === "reset" ? "Send reset link" : "Sign in"}</button>
+      ${mode !== "reset" ? `<button class="link" id="ml">Email me a sign-in link instead</button>` : ""}
+      <p class="msg" id="am" role="status"></p>
+      <div class="authalt">${mode === "signin" ? `<button class="link" data-m="signup">New here? Create an account</button><button class="link" data-m="reset">Forgot password?</button>` : `<button class="link" data-m="signin">Already have an account? Sign in</button>`}</div>
+      <p class="fine">Jornada is a tool for reflection and self-awareness, not therapy or medical advice.</p></div>`;
+    const ae = el.querySelector("#ae"), ap = el.querySelector("#ap"), am = el.querySelector("#am"), btn = el.querySelector("#go");
+    const say = (t, ok) => { am.textContent = t; am.className = "msg" + (ok ? " ok" : ""); };
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => go("auth", b.dataset.m));
+    const busy = v => { btn.disabled = v; };
+    btn.onclick = async () => {
+      const email = ae.value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) return say("Please enter a valid email.");
+      busy(true); say("");
+      try {
+        if (mode === "reset") { const { error } = await SB.auth.resetPasswordForEmail(email, { redirectTo: redirect }); if (error) throw error; say("Check your email for a link to set a new password.", true); }
+        else if (mode === "signup") {
+          if ((ap.value || "").length < 8) { busy(false); return say("Use at least 8 characters for your password."); }
+          const { data, error } = await SB.auth.signUp({ email, password: ap.value, options: { emailRedirectTo: redirect } }); if (error) throw error;
+          if (data.session) return enterAccount(data.user);
+          say("Almost there. Check your email and tap the link to confirm your account.", true);
+        } else {
+          const { data, error } = await SB.auth.signInWithPassword({ email, password: ap.value }); if (error) throw error;
+          return enterAccount(data.user);
+        }
+      } catch (e) { say(e.message || "Something went wrong. Please try again."); }
+      busy(false);
+    };
+    const ml = el.querySelector("#ml"); if (ml) ml.onclick = async () => {
+      const email = ae.value.trim(); if (!/^\S+@\S+\.\S+$/.test(email)) return say("Enter your email first.");
+      const { error } = await SB.auth.signInWithOtp({ email, options: { emailRedirectTo: redirect } });
+      say(error ? error.message : "Check your email for a sign-in link.", !error);
+    };
+    const gg = el.querySelector("#gg"); if (gg) gg.onclick = () => SB.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirect } });
+  }
+  function newpass(el) {
+    el.innerHTML = `<div class="authbox"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"><h1>Set a new password</h1>
+      <label class="f" for="np">New password</label><input class="f" id="np" type="password" autocomplete="new-password" minlength="8">
+      <button class="btn block" id="go" style="margin-top:18px">Save password</button><p class="msg" id="am"></p></div>`;
+    el.querySelector("#go").onclick = async () => {
+      const v = el.querySelector("#np").value; const am = el.querySelector("#am");
+      if (v.length < 8) { am.textContent = "Use at least 8 characters."; return; }
+      const { data, error } = await SB.auth.updateUser({ password: v });
+      if (error) { am.textContent = error.message; return; }
+      enterAccount(data.user);
+    };
+  }
+
+  function plan(el, billing) {
+    if (location.search || location.hash) history.replaceState(null, "", location.pathname);
+    const m = ME || {}, cfg = (m.config || {}), member = isMember();
+    const fmt = d => d ? new Date(d).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
+    let banner = "";
+    if (billing === "success" || billing === "beta") banner = `<div class="card glow" id="bn"><p style="margin:0">${member ? (billing === "beta" ? "Your beta membership is active. Welcome in." : "Thank you. Your membership is active.") : "Thank you. Confirming your membership with Stripe..."}</p></div>`;
+    if (billing === "cancel") banner = `<div class="card"><p style="margin:0">Checkout was canceled. Nothing was charged.</p></div>`;
+    const benefits = ["The full birth chart wheel, transits, tips and astrology questions", "Your Human Design bodygraph", "Friends and compatibility, with charts side by side", "The full library and resources", `Ask Jornada up to ${(cfg.plans && cfg.plans.member.askLimitPerMonth) || 100} questions a month, with memory of your check-ins`, "In-depth whole-chart readings"];
+    const betaEnd = m.beta && m.cancelAt;
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Your plan</span><h2>${esc(m.planName || "Seeker")}</h2>
+      ${banner}
+      <div class="card"><div class="kv"><span>Plan</span><span>${member ? `Member${m.interval ? (m.interval === "year" ? ", yearly" : ", monthly") : ""}` : "Seeker (free)"}</span></div>
+        ${member && m.status === "past_due" && m.graceUntil ? `<div class="kv"><span>Payment</span><span style="color:#E58B6B">Payment failed. Member access continues until ${fmt(m.graceUntil)}.</span></div>` : ""}
+        ${member && m.cancelAt ? `<div class="kv"><span>${betaEnd ? "Free until" : "Ends"}</span><span>${fmt(m.cancelAt)}</span></div>` : member && m.periodEnd ? `<div class="kv"><span>Renews</span><span>${fmt(m.periodEnd)}</span></div>` : ""}
+        <div class="kv"><span>Ask Jornada</span><span>${esc(usageLine())}</span></div></div>
+      ${betaEnd ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Beta membership</span><p>Your free beta membership ends on ${fmt(m.cancelAt)}. You will not be charged. After that you move back to the free Seeker plan and keep everything you've saved.</p><p class="muted" style="margin:0 0 12px">Want to stay a Member? Add a card in Manage billing, then tap Keep Member.</p><button class="btn" id="kp">Keep Member after the beta</button><p class="msg" id="km"></p></div>` : ""}
+      ${member ? `<button class="btn block" id="pt">Manage billing</button><p class="fine">Change plans, update your card, see invoices or cancel in one click.</p>`
+        : `<div class="card"><span class="eyebrow">Become a Member</span><ul class="benefits">${benefits.map(b => `<li>${esc(b)}</li>`).join("")}</ul>
+            <div class="stack"><button class="btn block" data-co="monthly">${esc((cfg.prices && cfg.prices.monthly) || "$9.99 a month")}</button><button class="btn ghost block" data-co="annual">${esc((cfg.prices && cfg.prices.annual) || "$89 a year")}</button></div><p class="fine" style="margin-bottom:0">Cancel anytime in one click.</p></div>
+          <div class="card"><span class="eyebrow">Have a beta code?</span><div class="row" style="gap:8px;margin-top:8px"><input class="f" id="bc" placeholder="Enter code" autocapitalize="characters" style="margin:0;flex:1"><button class="btn" id="rd">Redeem</button></div><p class="msg" id="bm"></p><p class="fine" style="margin-bottom:0">No card needed. You will never be charged for a beta code.</p></div>`}
+      <div class="card"><span class="eyebrow">Account</span><div class="kv"><span>Email</span><span>${esc(m.email || (USER && USER.email) || "")}</span></div><button class="link" id="so">Sign out</button></div>
+      ${m.isAdmin ? `<button class="link" data-go="admin">Admin: beta codes and costs</button>` : ""}`;
+    wire(el);
+    const goUrl = async (path, body, msgEl) => { const r = await api(path, body || {}); if (r.ok && r.j.url) location.href = r.j.url; else if (msgEl) msgEl.textContent = r.j.error || "Something went wrong."; return r; };
+    el.querySelectorAll("[data-co]").forEach(b => b.onclick = () => { b.disabled = true; b.textContent = "Opening checkout..."; goUrl("/checkout", { interval: b.dataset.co }); });
+    const rd = el.querySelector("#rd"); if (rd) rd.onclick = () => { const c = el.querySelector("#bc").value.trim(); if (!c) return; rd.disabled = true; goUrl("/redeem", { code: c }, el.querySelector("#bm")).then(() => { rd.disabled = false; }); };
+    const pt = el.querySelector("#pt"); if (pt) pt.onclick = () => { pt.disabled = true; pt.textContent = "Opening..."; goUrl("/portal", {}); };
+    const kp = el.querySelector("#kp"); if (kp) kp.onclick = async () => { kp.disabled = true; const r = await api("/keep", {}); if (r.ok) { await refreshMe(); go("plan"); } else { el.querySelector("#km").textContent = r.j.text || r.j.error || "Something went wrong."; kp.disabled = false; } };
+    el.querySelector("#so").onclick = () => SB.auth.signOut();
+    if ((billing === "success" || billing === "beta") && !member) {
+      let n = 0; const poll = async () => { await refreshMe(); if (isMember()) { await loadPremium(); return go("plan", billing); } if (++n < 15) setTimeout(poll, 2000); else { const bn = el.querySelector("#bn"); if (bn) bn.innerHTML = `<p style="margin:0">Your payment went through. Your plan will update in a minute or two. Pull to refresh or reopen the app.</p>`; } };
+      setTimeout(poll, 1500);
+    }
+  }
+
+  function admin(el) {
+    if (!ME || !ME.isAdmin) return go("profile");
+    el.innerHTML = `${top("plan")}<span class="eyebrow">Admin</span><h2>Beta codes and costs</h2><p class="muted" id="ad">Loading...</p>`;
+    wire(el);
+    api("/admin/overview").then(r => {
+      if (!r.ok) { el.querySelector("#ad").textContent = r.j.error || "Couldn't load."; return; }
+      const o = r.j, d = x => x ? new Date(x).toLocaleDateString() : "";
+      const def = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+      el.innerHTML = `${top("plan")}<span class="eyebrow">Admin · Stripe ${esc(o.mode)} mode</span><h2>Beta codes and costs</h2>
+        <div class="card"><span class="eyebrow">New beta code</span>
+          <label class="f">Code</label><input class="f" id="cc" placeholder="e.g. FRIENDS-OF-JORNADA" autocapitalize="characters">
+          <div class="grid2"><div><label class="f">Free months</label><input class="f" id="cm" type="number" min="1" max="24" value="3"></div><div><label class="f">Max people</label><input class="f" id="cx" type="number" min="1" value="25"></div></div>
+          <label class="f">Expires on</label><input class="f" id="ce" type="date" value="${def}">
+          <button class="btn block" id="cg" style="margin-top:14px">Create code</button><p class="msg" id="cmg"></p></div>
+        <div class="card"><span class="eyebrow">Codes</span>${o.codes.length ? o.codes.map(c => `<div class="kv2"><b>${esc(c.code)} ${c.active ? "" : '<span class="tag">inactive</span>'}</b><span>${c.percentOff}% off for ${c.months} months · ${c.timesRedeemed} of ${c.maxRedemptions || "unlimited"} used · expires ${d(c.expiresAt)}${c.active ? ` · <button class="link" data-off="${esc(c.id)}" style="padding:0">Turn off</button>` : ""}</span></div>`).join("") : `<p class="muted">No codes yet.</p>`}</div>
+        <div class="card"><span class="eyebrow">Who redeemed</span>${o.redemptions.length ? `<table class="pt"><thead><tr><th>Email</th><th>Code</th><th>Date</th><th>Free until</th></tr></thead><tbody>${o.redemptions.map(x => `<tr><td>${esc(x.email || "")}</td><td>${esc(x.code)}</td><td>${d(x.redeemed_at)}</td><td>${d(x.free_until)}${x.converted_to_paid ? " · paid" : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No redemptions yet.</p>`}</div>
+        <div class="card"><span class="eyebrow">Ask Jornada cost by person and month</span>${o.costs.length ? `<table class="pt"><thead><tr><th>Email</th><th>Month</th><th>Qs</th><th>Cost</th></tr></thead><tbody>${o.costs.map(x => `<tr><td>${esc(x.email || "")}</td><td>${esc(x.month)}</td><td>${x.questions}</td><td>$${Number(x.cost_usd || 0).toFixed(3)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No questions yet.</p>`}</div>
+        <div class="card"><span class="eyebrow">Members</span>${o.members.length ? o.members.map(x => `<div class="kv"><span>${esc(x.email || "")}</span><span>${esc(x.plan_status || "")}${x.beta_code ? " · beta " + esc(x.beta_code) : x.plan_interval ? " · " + esc(x.plan_interval) : ""}</span></div>`).join("") : `<p class="muted">No members yet.</p>`}</div>
+        <div class="card"><span class="eyebrow">Setup</span><p class="muted">Run after changing prices in the config, or when switching Stripe to live mode.</p><button class="btn ghost" id="sy">Sync Stripe</button> <button class="btn ghost" id="md">Check AI models</button><pre class="out" id="so2"></pre></div>`;
+      wire(el);
+      el.querySelector("#cg").onclick = async () => {
+        const b = el.querySelector("#cg"), mg = el.querySelector("#cmg"); b.disabled = true; mg.textContent = "";
+        const r2 = await api("/admin/codes", { code: el.querySelector("#cc").value, months: el.querySelector("#cm").value, maxRedemptions: el.querySelector("#cx").value, expiresAt: el.querySelector("#ce").value });
+        if (r2.ok) go("admin"); else { mg.textContent = r2.j.error || "Couldn't create the code."; b.disabled = false; }
+      };
+      el.querySelectorAll("[data-off]").forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; } await api("/admin/codes/deactivate", { id: b.dataset.off }); go("admin"); });
+      const out = el.querySelector("#so2");
+      el.querySelector("#sy").onclick = async () => { out.textContent = "Syncing..."; const r3 = await api("/admin/setup", {}); out.textContent = JSON.stringify(r3.j, null, 2); };
+      el.querySelector("#md").onclick = async () => { out.textContent = "Checking..."; const r3 = await api("/admin/models"); out.textContent = JSON.stringify(r3.j.configured || r3.j, null, 2); };
+    });
+  }
+
   function profile(el) {
     const p = S.profile, ti = typeInfo();
     el.innerHTML = `${top()}<span class="eyebrow">Profile</span><h2>${esc(p.name || "You")}</h2>
+      <div class="card ${isMember() ? "" : "glow"}"><div class="row"><span class="eyebrow" style="margin:0">Your plan</span><button class="link" data-go="plan" style="padding:0">${isMember() ? "Manage" : "Upgrade"}</button></div>
+        <h3 style="margin:6px 0 2px">${isMember() ? "Member" : "Seeker (free)"}</h3><p class="muted" style="margin:0">${esc(usageLine())}</p></div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Birth details</span><button class="link" id="eb">Edit</button></div>
         <div class="kv"><span>Date</span><span>${p.date ? new Date(p.date + "T12:00").toLocaleDateString() : "Not set"}</span></div>
         <div class="kv"><span>Time</span><span>${p.timeUnknown ? "Unknown" : esc(p.time || "Not set")}</span></div>
@@ -968,8 +1180,8 @@
         ${S.people.length ? S.people.map(x => `<div class="kv"><span>${esc(x.name)}</span><button class="link" data-m="${x.id}" style="padding:0">View</button></div>`).join("") : `<p class="muted" style="margin:6px 0 0">Compare your chart and type with a partner, friend or family member.</p>`}</div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Resources</span><button class="link" data-go="resources">Open</button></div><p class="muted" style="margin:6px 0 0">Books and teachers for going deeper into archetypal astrology, Vedic astrology and the Enneagram.</p></div>
       <div class="card"><span class="eyebrow">Astrology system</span><div class="toggle" style="margin-top:6px"><button data-s="tropical" class="${S.system === "tropical" ? "on" : ""}">Western</button><button data-s="vedic" class="${S.system === "vedic" ? "on" : ""}">Vedic</button></div></div>
-      <div class="card"><span class="eyebrow">Your data</span><p class="muted">Everything is saved only in this browser on this device.</p>
-        <button class="link" id="ex">Download my data</button><br><button class="link danger" id="rm">Delete everything and start over</button></div>
+      <div class="card"><span class="eyebrow">Your data</span><p class="muted">Saved to your account, so it is with you on every device where you sign in.</p>
+        <button class="link" id="ex">Download my data</button><br><button class="link danger" id="rm">Erase my Jornada data and start over</button><br><button class="link" data-go="plan">Account and sign out</button></div>
       <p class="fine">Jornada Way · jornadaway.com<br>A tool for reflection and self-awareness, not medical or psychological advice.</p>`;
     wire(el);
     el.querySelector("#eb").onclick = () => go("birth", true);
@@ -982,10 +1194,10 @@
     };
     el.querySelector("#rm").onclick = () => {
       const b = el.querySelector("#rm");
-      if (b.dataset.sure) { localStorage.removeItem(KEY); S = blank(); go("welcome"); }
+      if (b.dataset.sure) { S = blank(); save(); go("welcome"); }
       else { b.dataset.sure = 1; b.textContent = "Tap again to permanently delete"; }
     };
   }
 
-  go(S.onboarded ? "today" : "welcome");
+  boot();
 })();

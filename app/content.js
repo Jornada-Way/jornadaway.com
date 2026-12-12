@@ -1,6 +1,10 @@
-/* App settings. askEndpoint: the Jornada Ask server URL (Cloudflare Worker). Leave "" to use guided answers. */
+/* App settings. apiBase: the Jornada server (Cloudflare Worker). supabaseUrl and supabaseKey are the
+   public (publishable) project settings for sign-in. They are safe to publish. Secret keys never go here. */
 window.JORNADA_CONFIG = {
-  askEndpoint: "https://jornada-ask.gen-04c.workers.dev/",
+  apiBase: "https://jornada-ask.gen-04c.workers.dev",
+  supabaseUrl: "https://qywovenzjzdxoaucegse.supabase.co",
+  supabaseKey: "sb_publishable_X3NMZm6ry6z4ORPoaHwOGg_DFUx9MLl",
+  googleSignIn: false,
   rachelBooking: "https://cal.com/jornada-rachel"
 };
 

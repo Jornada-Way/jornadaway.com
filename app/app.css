@@ -220,3 +220,23 @@ details.tr p.tip { background: rgba(159,220,207,.08); border-radius: 10px; paddi
 .card.light .kv.lt span:first-child { color: #5a5a58; }
 .week-ahead h3 { font-family: var(--serif); font-weight: 400; font-size: 1.25rem; }
 .kv2 b .tag { display: inline-block; margin: 0 0 0 6px; vertical-align: 1px; }
+/* ---------- accounts and plans ---------- */
+.authbox { padding: 48px 4px 24px; }
+.authbox .logo { height: 30px; margin-bottom: 34px; }
+.authbox h1 { font-family: var(--serif); font-weight: 400; font-size: 2.3rem; margin: 0 0 8px; }
+.authalt { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--g3); font-size: .8rem; margin: 18px 0 4px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.12); }
+.msg { min-height: 1.2em; font-size: .88rem; color: #E58B6B; margin: 12px 0 0; }
+.msg.ok { color: var(--teal); }
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; gap: 14px; }
+.loading .logo { height: 28px; opacity: .85; }
+.meter { text-align: center; font-size: .8rem; color: var(--g3); margin: 10px 0 8px; }
+.card.lock h3 { font-family: var(--serif); font-weight: 400; font-size: 1.4rem; }
+ul.benefits { list-style: none; padding: 0; margin: 10px 0 18px; }
+ul.benefits li { position: relative; padding: 6px 0 6px 24px; font-size: .92rem; color: var(--g2); }
+ul.benefits li::before { content: ""; position: absolute; left: 2px; top: 13px; width: 9px; height: 9px; border-radius: 50%; background: var(--teal); }
+.stack { display: grid; gap: 10px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+pre.out { white-space: pre-wrap; font-size: .72rem; color: var(--g2); background: rgba(0,0,0,.3); border-radius: 10px; padding: 10px; margin: 12px 0 0; max-height: 280px; overflow: auto; }
+pre.out:empty { display: none; }
