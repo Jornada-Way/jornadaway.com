@@ -281,3 +281,8 @@ details.card.aspects[open] summary .link::after { content: "Hide"; font-size: .9
 .card.glow .kv2 { border-top-color: rgba(255,255,255,.1); }
 .card.glow .kv2 b { color: var(--teal); font-family: var(--sans); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; }
 .card.glow .kv2 span { color: #fff; font-size: .95rem; }
+.card .lead.wk { font-size: 1.22rem; line-height: 1.4; }
+.tipitem { padding: 16px 0 2px; border-top: 1px solid rgba(255,255,255,.07); }
+.tipitem:first-of-type { margin-top: 8px; }
+.tipitem .eyebrow { margin-bottom: 8px; }
+.tipitem p { margin: 0 0 12px; line-height: 1.55; }

@@ -725,7 +725,7 @@
     } else if (tab === "chart") el.innerHTML = head + (isMember() ? astroChart(d) : astroChartBasic(d));
     else if (!isMember()) el.innerHTML = head + locked(tab === "transits" ? "Your transits" : tab === "tips" ? "Tips for the sky right now" : "Ask about your transits", tab === "transits" ? "See how today's planets touch your chart, with archetypes to watch for in dreams, at work and in your relationships." : tab === "tips" ? "Practical guidance drawn from your personal transits and the collective sky, updated daily." : "Ask questions about your transits and get answers drawn from your full chart.");
     else if (tab === "transits") el.innerHTML = head + astroTransits(d);
-    else if (tab === "tips") el.innerHTML = head + `<span class="eyebrow">Tips for now</span><h2>Working with the sky</h2><p class="muted">Drawn from your personal transits and the collective sky.</p>${weekOverview(d)}${(() => { const tl = tipsList(d); return `<details class="card aspects tipsall"><summary><span class="eyebrow" style="margin:0">Tips for individual transits</span><span class="link" style="padding:0">Show ${tl.length}</span></summary>${tl.map(t => `<div class="kv2"><b>${esc(t.h)}</b><span>${esc(t.b)}</span></div>`).join("")}</details>`; })()}<button class="link" data-res>Resources for going deeper</button>`;
+    else if (tab === "tips") el.innerHTML = head + `<span class="eyebrow">Tips for now</span><h2>Working with the sky</h2><p class="muted">Drawn from your personal transits and the collective sky.</p>${weekOverview(d)}${(() => { const tl = tipsList(d); return `<details class="card aspects tipsall"><summary><span class="eyebrow" style="margin:0">Tips for individual transits</span><span class="link" style="padding:0">Show ${tl.length}</span></summary>${tl.map(t => `<div class="tipitem"><span class="eyebrow">${esc(t.h)}</span><p>${esc(t.b)}</p></div>`).join("")}</details>`; })()}<button class="link" data-res>Resources for going deeper</button>`;
     else return astroAsk(el, head, d);
     wire(el); astroWire(el);
   }
@@ -793,7 +793,10 @@
     else if (hardC) heads.push(["With others", "People may be on edge. Give them extra room and keep your own reactions slow."]);
     else if (softC) heads.push(["Say yes", "A good week to collaborate and try something new."]);
     const key = (mine.length ? mine : wk).slice(0, 3);
-    return `<div class="card glow"><span class="eyebrow">Headline tips for the week</span><p class="lead">This is ${tone}.</p>
+    const mood = !wk.length ? "quiet" : hardN > softN * 1.4 ? "hard" : softN > hardN * 1.4 ? "soft" : "mixed";
+    const s2 = top ? `Much of what you feel comes from ${tdesc(top)}, which is ${top.applying ? "still building" : "starting to ease"}.` : "No major transits are touching your chart closely right now.";
+    const s3 = { quiet: "Use it to rest, catch up with yourself and let recent changes settle.", hard: "Go slower than you want to, and give yourself credit for small steps.", soft: "Use the momentum to start something you have been putting off.", mixed: "Pick one thing to move forward and let the rest wait." }[mood];
+    return `<div class="card glow"><span class="eyebrow">Headline tips for the week</span><p class="lead wk">This is ${tone}. ${esc(s2)} ${s3}</p>
       ${heads.slice(0, 3).map(([h, b]) => `<div class="kv2"><b>${esc(h)}</b><span>${esc(b)}</span></div>`).join("")}
       ${key.length ? `<div class="kdays"><span class="eyebrow" style="margin-top:14px">Days to watch</span>${key.map(u => `<div class="kv"><span>${u.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span><span>${g(u.a)} ${esc(u.a)} <i style="color:${ASP_COL[u.aspect.family]}">${u.aspect.key}</i> ${u.kind === "personal" ? "your " : ""}${esc(u.b)}</span></div>`).join("")}</div>` : ""}</div>`;
   }
