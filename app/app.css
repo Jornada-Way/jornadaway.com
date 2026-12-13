@@ -277,3 +277,4 @@ details.card.aspects[open] summary { margin-bottom: 6px; }
 details.card.aspects[open] summary .link { visibility: visible; font-size: 0; }
 details.card.aspects[open] summary .link::after { content: "Hide"; font-size: .9rem; }
 .kdays .kv:first-of-type { border-top: 0; }
+.logolink { display: inline-block; line-height: 0; }

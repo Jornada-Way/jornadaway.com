@@ -80,7 +80,7 @@
     const b = e.target.closest("button"); if (!b) return;
     go(b.dataset.tab);
   });
-  const top = (back) => `<div class="top">${back ? `<button class="link" data-back="${back}">Back</button>` : `<img class="logo" src="../assets/img/logo-white.svg" alt="Jornada">`}<span></span></div>`;
+  const top = (back) => `<div class="top">${back ? `<button class="link" data-back="${back}">Back</button>` : `<a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a>`}<span></span></div>`;
   function wire(el) { el.querySelectorAll("[data-back]").forEach(b => b.onclick = () => go(b.dataset.back)); el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); }
   const progress = (n, of) => `<div class="steps">Step ${n} of ${of}</div><div class="progress"><i style="width:${(n / of) * 100}%"></i></div>`;
 
@@ -279,7 +279,7 @@
       const se = C.signs[ch.sun.sign].element, me = C.signs[td.moon.sign].element;
       combined = `Your ${ch.sun.sign} Sun brings ${C.elements[se]}. Today the Moon in ${td.moon.sign} adds ${C.elements[me]}${se === me ? ", doubling down on your natural strengths" : ""}. As ${ti.T.name.replace(/^The /, "the ")}, your growing edge right now is ${ti.lib.focus.toLowerCase()}.`;
     }
-    el.innerHTML = `<div class="top"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"><span class="pill">${S.system === "vedic" ? "Vedic" : "Western"}</span></div>
+    el.innerHTML = `<div class="top"><a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a><span class="pill">${S.system === "vedic" ? "Vedic" : "Western"}</span></div>
       <div class="hello"><div class="date">${now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1>${greet}${p.name ? ", " + esc(p.name) : ""}</h1></div>
       <div class="card glow" style="margin-top:18px"><div class="moonrow">${moonSVG(td.phaseAngle)}<div><span class="eyebrow">${esc(td.phase)} in ${esc(td.moon.sign)}</span><p style="margin:0">${esc(C.moonThemes[td.moon.sign])}</p></div></div>
         <p class="muted" style="margin:12px 0 0">${esc(C.phases[td.phase])}</p></div>
@@ -404,7 +404,7 @@
     const bubbles = t.msgs.map((m, i) => m.role === "user"
       ? `<div class="msg me">${esc(m.content)}</div>`
       : `<div class="msg ai">${md(m.content)}<div class="msgact"><button class="link" data-j="${i}">Save to journal</button></div></div>`).join("");
-    el.innerHTML = `<div class="top"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"><div>${t.msgs.length ? `<button class="link" id="nw">New conversation</button>` : ""}${(S.threads || []).filter(x => x.msgs.length && x.id !== t.id).length ? ` <button class="link" id="hs">Past</button>` : ""}</div></div>
+    el.innerHTML = `<div class="top"><a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a><div>${t.msgs.length ? `<button class="link" id="nw">New conversation</button>` : ""}${(S.threads || []).filter(x => x.msgs.length && x.id !== t.id).length ? ` <button class="link" id="hs">Past</button>` : ""}</div></div>
       ${t.msgs.length ? "" : `<span class="eyebrow">Ask Jornada</span><h2>What's on your heart?</h2><p class="muted">Ask anything about love, work, stress, purpose or a choice in front of you. Jornada answers through your Enneagram, your chart and today's Moon.</p>
         <div class="chips" style="margin:14px 0 6px">${starters.map(q => `<button class="chip" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
         ${!typeInfo() || !chart() ? `<p class="fine">Answers get much more personal once your Enneagram type and birth details are added in Profile.</p>` : ""}`}
@@ -717,7 +717,7 @@
   function astro(el, tab) {
     tab = tab || astro.cur || "chart"; astro.cur = tab;
     const d = astroData();
-    const head = `<div class="top"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada">${sysToggleHTML()}</div>
+    const head = `<div class="top"><a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a>${sysToggleHTML()}</div>
       <div class="seg">${[["chart", "Chart"], ["transits", "Transits"], ["tips", "Tips"], ["ask", "Ask"]].map(([k, l]) => `<button data-tab2="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
     if (!d) {
       el.innerHTML = head + `<span class="eyebrow">Astrology</span><h2>Add your birth details</h2><p>Your full chart and transits come from your birth date, time and place.</p><button class="btn" id="addb">Add birth details</button>`;
@@ -1277,7 +1277,7 @@
   function auth(el, mode) {
     mode = mode || "signin";
     const redirect = location.origin + location.pathname;
-    el.innerHTML = `<div class="authbox"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada">
+    el.innerHTML = `<div class="authbox"><a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a>
       <h1>${mode === "signup" ? "Create your account" : mode === "reset" ? "Reset your password" : "Welcome back"}</h1>
       <p class="muted">${mode === "signup" ? "Your Jornada lives in your account, so it's with you on every device." : mode === "reset" ? "We'll email you a link to set a new password." : "Sign in to continue your journey."}</p>
       ${CFG.googleSignIn && mode !== "reset" ? `<button class="btn ghost block" id="gg">Continue with Google</button><div class="or"><span>or</span></div>` : ""}
@@ -1317,7 +1317,7 @@
     const gg = el.querySelector("#gg"); if (gg) gg.onclick = () => SB.auth.signInWithOAuth({ provider: "google", options: { redirectTo: redirect } });
   }
   function newpass(el) {
-    el.innerHTML = `<div class="authbox"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"><h1>Set a new password</h1>
+    el.innerHTML = `<div class="authbox"><a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a><h1>Set a new password</h1>
       <label class="f" for="np">New password</label><input class="f" id="np" type="password" autocomplete="new-password" minlength="8">
       <button class="btn block" id="go" style="margin-top:18px">Save password</button><p class="msg" id="am"></p></div>`;
     el.querySelector("#go").onclick = async () => {
