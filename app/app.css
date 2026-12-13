@@ -241,3 +241,28 @@ ul.benefits li::before { content: ""; position: absolute; left: 2px; top: 13px; 
 pre.out { white-space: pre-wrap; font-size: .72rem; color: var(--g2); background: rgba(0,0,0,.3); border-radius: 10px; padding: 10px; margin: 12px 0 0; max-height: 280px; overflow: auto; }
 pre.out:empty { display: none; }
 .fine a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Enneagram full results */
+button.card.resbtn { display: block; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.mini { margin: 4px 0 10px; }
+.mrow, details.rk summary { display: grid; grid-template-columns: 22px 1fr 34% 30px; gap: 10px; align-items: center; padding: 7px 0; font-size: .9rem; }
+.mrow b, details.rk summary b { font-family: var(--sans); font-weight: 600; color: var(--g3); font-size: .8rem; }
+.mrow i, details.rk summary i, .brow i { display: block; height: 6px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+.mrow u, details.rk summary u, .brow u { display: block; height: 100%; border-radius: 6px; background: rgba(159,220,207,.45); text-decoration: none; }
+.mrow em, details.rk summary em { font-style: normal; text-align: right; color: var(--g2); font-family: var(--sans); font-size: .82rem; }
+.mrow.me span, details.rk.me summary .nm { color: var(--teal); font-weight: 500; }
+.mrow.me u, details.rk.me u, .brow.me u { background: var(--teal); }
+.card.rank { padding: 10px 16px 14px; }
+details.rk { border-top: 1px solid rgba(255,255,255,.07); }
+details.rk:first-child { border-top: 0; }
+details.rk summary { list-style: none; cursor: pointer; padding: 11px 0; }
+details.rk summary::-webkit-details-marker { display: none; }
+details.rk p { margin: 0 0 8px 32px; color: var(--g2); font-size: .9rem; line-height: 1.5; }
+details.rk .eyebrow, details.rk .link { margin-left: 32px; }
+details.rk .pill { margin-left: 6px; font-size: .64rem; padding: 2px 8px; vertical-align: 1px; }
+details.rk.sub summary { grid-template-columns: 26px 1fr 30px; }
+.brow { padding: 8px 0; }
+.brow .bl { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 6px; }
+.brow .bl em { font-style: normal; color: var(--g2); font-family: var(--sans); font-size: .82rem; }
+.brow.me .bl span { color: var(--teal); font-weight: 500; }
+.brow small { display: block; color: var(--g3); font-size: .78rem; margin-top: 5px; }

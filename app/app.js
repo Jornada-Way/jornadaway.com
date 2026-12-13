@@ -42,14 +42,36 @@
     const sub = inst ? E.subtypes[inst.toLowerCase() + "-" + t] : null;
     return { t, T, inst, sub, lib: C.types[t] };
   }
+  // ---------- full Enneagram results ----------
+  const pct100 = v => Math.round((v || 0) * 100);
+  const wingPair = t => [t === 1 ? 9 : t - 1, t === 9 ? 1 : t + 1];
+  function enneaScores() {
+    const sc = S.ennea.scores;
+    if (sc && sc.types && sc.types.length === 9) return sc;
+    if (S.ennea.answers.every(a => a != null)) { const r = scoreTest(); return { types: r.types, inst: r.inst }; }
+    return null;
+  }
+  const scoreOf = (sc, k) => { const x = sc.types.find(y => y.k === k); return x ? x.v : 0; };
+  function wingOf(tt) {
+    const t = tt || S.ennea.type, sc = enneaScores(); if (!t || !sc) return null;
+    const [a, b] = wingPair(t), va = scoreOf(sc, a), vb = scoreOf(sc, b);
+    return { w: va >= vb ? a : b, other: va >= vb ? b : a, v: Math.max(va, vb), ov: Math.min(va, vb), balanced: Math.abs(va - vb) <= 0.04 };
+  }
+  function recordScores(types, inst, from, when) {
+    const date = when || new Date().toISOString();
+    S.ennea.history = (S.ennea.history || []).filter(h => h.date !== date);
+    S.ennea.history.unshift({ date, from, type: types[0].k, inst: inst[0].k, types, insts: inst });
+    S.ennea.history = S.ennea.history.slice(0, 6);
+    Object.assign(S.ennea, { type: types[0].k, inst: inst[0].k, source: "test", scores: { types, inst, date, from } });
+  }
 
   // ---------- routing ----------
   function go(name, arg) {
-    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer, astro, resources, ennea, design, auth, newpass, plan, admin };
+    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer, astro, resources, ennea, scores, enneaImport, design, auth, newpass, plan, admin };
     view.scrollTop = 0; window.scrollTo(0, 0);
-    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer", "astro", "resources", "ennea", "design", "result", "plan", "admin"].includes(name);
+    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer", "astro", "resources", "ennea", "scores", "enneaImport", "design", "result", "plan", "admin"].includes(name);
     tabs.hidden = !main;
-    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "astro", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal", resources: "profile", tarot: "today", result: "ennea", plan: "profile", admin: "profile" }[name] || name)));
+    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "astro", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal", resources: "profile", tarot: "today", result: "ennea", scores: "ennea", enneaImport: "ennea", plan: "profile", admin: "profile" }[name] || name)));
     view.innerHTML = "";
     const el = document.createElement("div"); el.className = "fade"; view.appendChild(el);
     screens[name](el, arg);
@@ -145,16 +167,19 @@
     el.querySelector("#nx").onclick = () => { S.profile.interests = [...sel]; save(); go("enneaChoice"); };
   }
   function enneaChoice(el, fromProfile) {
-    const answered = S.ennea.answers.filter(a => a != null).length;
+    const answered = S.ennea.answers.filter(a => a != null).length, complete = answered === NQ;
+    const kept = S.ennea.scores && S.ennea.type ? `${S.ennea.type}${wingOf() ? "w" + wingOf().w : ""}${S.ennea.inst ? " " + S.ennea.inst : ""}` : "";
     el.innerHTML = `${top(fromProfile ? "profile" : "interests")}${fromProfile ? "" : progress(4, 4)}<h2>Your Enneagram type</h2>
       <p class="muted">The Enneagram maps nine core motivations. Knowing yours is the heart of your daily guidance.</p>
       <div class="options" style="margin-top:16px">
-        <button class="opt" id="o1"><strong>${answered ? "Continue the test" : "Take the Jornada test"}</strong><span>${PARTS} short parts of ${PART} questions, about 3 minutes each. Pause anytime.${answered ? ` ${answered} of ${NQ} answered.` : ""}</span></button>
+        ${kept && !fromProfile ? `<button class="opt" id="o0"><strong>Keep my results</strong><span>Type ${kept}, from the assessment you already took.</span></button>` : ""}
+        <button class="opt" id="o1"><strong>${complete ? "Retake the test" : answered ? "Continue the test" : "Take the Jornada test"}</strong><span>${PARTS} short parts of ${PART} questions, about 3 minutes each. Pause anytime.${complete ? " Your current results stay saved until you finish." : answered ? ` ${answered} of ${NQ} answered.` : ""}</span></button>
         <button class="opt" id="o2"><strong>I already know my type</strong><span>Choose your type and instinct.</span></button>
         ${fromProfile ? "" : `<button class="opt" id="o3"><strong>Maybe later</strong><span>Start with astrology and come back to this.</span></button>`}
       </div>`;
     wire(el);
-    el.querySelector("#o1").onclick = () => go("test");
+    el.querySelector("#o1").onclick = () => { if (complete) { S.ennea.answers = new Array(NQ).fill(null); save(); } go("test"); };
+    const o0 = el.querySelector("#o0"); if (o0) o0.onclick = () => { S.onboarded = true; save(); go("scores"); };
     el.querySelector("#o2").onclick = () => go("known");
     const o3 = el.querySelector("#o3"); if (o3) o3.onclick = () => { S.onboarded = true; save(); go("today"); };
   }
@@ -203,7 +228,7 @@
     };
     const finish = () => {
       const r = scoreTest();
-      Object.assign(S.ennea, { type: r.types[0].k, inst: r.inst[0].k, source: "test", scores: { types: r.types, inst: r.inst } });
+      recordScores(r.types, r.inst, "app");
       S.onboarded = true; save(); go("result");
     };
     render();
@@ -218,7 +243,7 @@
       <div class="card"><span class="eyebrow">Core motivation</span><p>${esc(ti.T.motive)}</p><span class="eyebrow" style="margin-top:12px">Your area of focus</span><p>${esc(ti.lib.focus)}</p></div>
       ${ti.sub ? `<div class="card"><span class="eyebrow">Path of growth</span><p>${esc(ti.sub.growth)}</p></div>` : ""}
       ${close ? `<p class="muted">Your scores were close to type ${close}, ${esc(E.types[close].name)}. Read both and notice which feels true.</p>` : ""}
-      <div class="stack" style="margin-top:18px"><button class="btn block" data-go="today">Go to Today</button>${full ? `<a class="btn ghost block" href="${full}" target="_blank" rel="noopener">Read your full result</a>` : ""}</div>`;
+      <div class="stack" style="margin-top:18px">${enneaScores() ? `<button class="btn block" data-go="scores">See your full results</button><button class="btn ghost block" data-go="today">Go to Today</button>` : `<button class="btn block" data-go="today">Go to Today</button>`}${full ? `<a class="btn ghost block" href="${full}" target="_blank" rel="noopener">Read your subtype on the website</a>` : ""}</div>`;
     wire(el);
   }
 
@@ -828,27 +853,116 @@
     }
     const [grow, stress] = ARROWS[ti.t], wings = [ti.t === 1 ? 9 : ti.t - 1, ti.t === 9 ? 1 : ti.t + 1];
     const full = ti.inst ? `../enneagram/result.html?r=${ti.inst.toLowerCase()}-${ti.t}` : null;
-    const aff = ti.lib.affirmations ? pick(ti.lib.affirmations, dayOfYear()) : null;
+    const aff = ti.lib.affirmations ? pick(ti.lib.affirmations, dayOfYear()) : null, sc = enneaScores(), wg = wingOf();
     el.innerHTML = `${top()}<span class="eyebrow">Your Enneagram</span>
       <div class="ring" style="margin-bottom:16px"><div class="typebadge">${ti.t}</div><div><h2>${esc(ti.T.name)}</h2><div class="muted">${ti.inst ? esc(E.instincts[ti.inst].name) + " · " : ""}${esc(ti.T.center)} center</div></div></div>
       ${ti.sub ? `<div class="card glow"><span class="eyebrow">${esc(ti.sub.title)}</span><p style="margin:0">${esc(ti.sub.text)}</p></div>` : ""}
+      ${sc ? `<button class="card resbtn" data-go="scores"><span class="eyebrow">Your full results</span>${miniRank(sc, ti.t)}<span class="link" style="padding:0">See all nine types, your wing and your subtypes</span></button>`
+        : `<div class="card"><span class="eyebrow">Your full results</span><p class="muted" style="margin:0 0 12px">Take the Jornada assessment to see how you score on all nine types, which wing you lean toward and how your instincts stack.</p><button class="btn" data-go="enneaChoice">${S.ennea.answers.some(a => a != null) ? "Continue the test" : "Take the assessment"}</button></div>`}
       <div class="card"><span class="eyebrow">Core motivation</span><p>${esc(ti.T.motive)}</p><span class="eyebrow" style="margin-top:12px">Your growing edge</span><p style="margin:0">${esc(ti.lib.focus)}</p></div>
       <div class="card"><span class="eyebrow">Your arrows and wings</span>
         <div class="kv"><span>Growth, at your best</span><span>Moves toward ${grow} · ${esc(E.types[grow].name)}</span></div>
         <div class="kv"><span>Stress, under pressure</span><span>Moves toward ${stress} · ${esc(E.types[stress].name)}</span></div>
-        <div class="kv"><span>Wings</span><span>${wings.map(w => `${w} · ${esc(E.types[w].name)}`).join("<br>")}</span></div>
+        ${wg ? `<div class="kv"><span>Your wing</span><span>${wg.balanced ? `Balanced · ${wings.join(" and ")}` : `${ti.t}w${wg.w} · ${esc(E.types[wg.w].name)}`}</span></div>` : `<div class="kv"><span>Wings</span><span>${wings.map(w => `${w} · ${esc(E.types[w].name)}`).join("<br>")}</span></div>`}
         <p class="muted" style="margin:10px 0 0">Notice the qualities of ${E.types[grow].name.replace(/^The /, "the ")} showing up when you feel secure, and the habits of ${E.types[stress].name.replace(/^The /, "the ")} when you are stretched thin.</p></div>
       ${ti.sub ? `<div class="card"><span class="eyebrow">Path of growth</span><p style="margin:0">${esc(ti.sub.growth)}</p></div>` : ""}
       <div class="card"><span class="eyebrow">Practices for your type</span>${ti.lib.tips.slice(0, isMember() ? 5 : 2).map(x => `<div class="kv2"><span style="color:var(--g2);margin:0">${esc(x)}</span></div>`).join("")}${isMember() ? "" : `<p class="muted" style="margin:10px 0 0">Members see every practice for their type. <button class="link" data-go="plan" style="padding:0">See membership</button></p>`}</div>
       ${aff ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Today's affirmation</span><p style="margin:0;font-family:var(--serif);font-size:1.3rem">${esc(aff)}</p></div>` : ""}
       <h3 class="sec">Go deeper</h3>
       <div class="card">
-        ${full ? `<a class="deeper" href="${full}" target="_blank" rel="noopener"><b>Your full subtype result</b><span>All 27 subtypes, in depth</span></a>` : ""}
+        ${sc ? `<button class="deeper" data-go="scores"><b>Your full results</b><span>Your ranking, wing, instincts and subtypes</span></button>` : ""}
+        ${full ? `<a class="deeper" href="${full}" target="_blank" rel="noopener"><b>Your subtype on the website</b><span>All 27 subtypes, in depth</span></a>` : ""}
         <a class="deeper" href="../doors/enneagram.html" target="_blank" rel="noopener"><b>The Enneagram door</b><span>How Jornada works with the Enneagram</span></a>
         <button class="deeper" data-res><b>Books and teachers</b><span>Chestnut, Riso and Hudson, Palmer, Maitri and more</span></button>
         <button class="deeper" data-go="enneaChoice"><b>Retake or change your type</b><span>Not sure it fits? Try again</span></button>
       </div>`;
     wire(el); el.querySelectorAll("[data-res]").forEach(b => b.onclick = () => go("resources"));
+  }
+
+  function miniRank(sc, t) {
+    return `<div class="mini">${sc.types.slice(0, 3).map((x, n) => `<div class="mrow${x.k === t ? " me" : ""}"><b>${n + 1}</b><span>${x.k} · ${esc(E.types[x.k].name.replace(/^The /, ""))}</span><i><u style="width:${Math.max(3, pct100(x.v))}%"></u></i><em>${pct100(x.v)}</em></div>`).join("")}</div>`;
+  }
+  const bar = (label, v, on, sub) => `<div class="brow${on ? " me" : ""}"><div class="bl"><span>${label}</span><em>${pct100(v)}</em></div><i><u style="width:${Math.max(3, pct100(v))}%"></u></i>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  const CENTERS = { Gut: [8, 9, 1], Heart: [2, 3, 4], Head: [5, 6, 7] };
+  function scores(el) {
+    const sc = enneaScores(), ti = typeInfo();
+    if (!sc) {
+      el.innerHTML = `${top("ennea")}<span class="eyebrow">Your Enneagram</span><h2>Full results</h2>
+        <div class="card"><p style="margin:0 0 12px">${ti ? "You chose your type directly, so there are no test scores yet." : "You haven't taken the assessment yet."} Take the Jornada assessment to see how you score on all nine types, which wing you lean toward and how your instincts stack.</p>
+        <button class="btn" data-go="enneaChoice">${S.ennea.answers.some(a => a != null) ? "Continue the test" : "Take the assessment"}</button></div>`;
+      return wire(el);
+    }
+    const t = S.ennea.type || sc.types[0].k, wg = wingOf(t), topT = sc.types[0].k;
+    const instRank = sc.inst, stack = instRank.map(x => x.k);
+    const myInst = S.ennea.inst || stack[0];
+    const close = sc.types.filter(x => x.k !== t && Math.abs(x.v - scoreOf(sc, t)) <= 0.04).map(x => x.k);
+    const taken = sc.date ? new Date(sc.date).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
+    const tri = Object.entries(CENTERS).map(([c, ks]) => { const best = ks.map(k => ({ k, v: scoreOf(sc, k) })).sort((a, b) => b.v - a.v)[0]; return { c, k: best.k }; })
+      .sort((a, b) => (a.k === t ? -1 : b.k === t ? 1 : scoreOf(sc, b.k) - scoreOf(sc, a.k)));
+    const subs = instRank.map(x => ({ k: x.k, v: x.v, id: x.k.toLowerCase() + "-" + t })).map(x => Object.assign(x, { S: E.subtypes[x.id] }));
+    const [wa, wb] = wingPair(t);
+    const hist = (S.ennea.history || []).slice(1);
+    el.innerHTML = `${top("ennea")}<span class="eyebrow">Your Enneagram</span><h2>Full results</h2>
+      <p class="muted" style="margin-top:-4px">${taken ? `Assessment taken ${esc(taken)}${sc.from === "web" ? " on the Jornada website" : ""}. ` : ""}Scores show how strongly each pattern showed up in your answers, from 0 to 100.</p>
+      <div class="card glow"><div class="ring"><div class="typebadge">${t}</div><div><h3 style="margin:0">${t}${wg && !wg.balanced ? "w" + wg.w : ""} ${esc(E.instincts[myInst] ? E.instincts[myInst].short : "")}</h3><div class="muted">${esc(E.types[t].name)}${wg && !wg.balanced ? " with a " + wg.w + " wing" : ""} · ${esc(E.instincts[myInst].name)} subtype</div></div></div>
+        ${t !== topT ? `<p class="muted" style="margin:12px 0 0">You chose type ${t}. Your highest score was type ${topT}, ${esc(E.types[topT].name)}.</p>` : close.length ? `<p class="muted" style="margin:12px 0 0">Type ${close.join(" and ")} scored close to yours. Many people see themselves in more than one type, so read both and notice which feels true.</p>` : ""}</div>
+
+      <h3 class="sec">All nine types</h3>
+      <div class="card rank">${sc.types.map((x, n) => `<details class="rk${x.k === t ? " me" : ""}"><summary><b>${n + 1}</b><span class="nm">${x.k} · ${esc(E.types[x.k].name.replace(/^The /, ""))}</span><i><u style="width:${Math.max(3, pct100(x.v))}%"></u></i><em>${pct100(x.v)}</em></summary>
+        <p>${esc(E.types[x.k].motive)}</p><a class="link" href="../enneagram/type-${x.k}.html" target="_blank" rel="noopener">Read about type ${x.k}</a></details>`).join("")}
+        <p class="fine" style="text-align:left;margin:10px 0 0">Tap any type to read its core motivation.</p></div>
+
+      <h3 class="sec">Your wing</h3>
+      <div class="card">${bar(`${t}w${wa} · ${esc(E.types[wa].name)}`, scoreOf(sc, wa), wg && !wg.balanced && wg.w === wa)}${bar(`${t}w${wb} · ${esc(E.types[wb].name)}`, scoreOf(sc, wb), wg && !wg.balanced && wg.w === wb)}
+        <p style="margin:12px 0 0">${wg.balanced ? `Your two wings scored almost the same, so you may draw on both. Some days the ${esc(E.types[wa].name.replace(/^The /, ""))} shows up, other days the ${esc(E.types[wb].name.replace(/^The /, ""))}.` : `You lean toward a ${wg.w} wing. Your ${t} core takes on some of the ${esc(E.types[wg.w].name.replace(/^The /, ""))}: ${esc(E.types[wg.w].motive.replace(/^I want/, "wanting").replace(/\.$/, ""))}.`}</p></div>
+
+      <h3 class="sec">Your instincts</h3>
+      <div class="card">${instRank.map((x, n) => bar(`${n + 1}. ${esc(E.instincts[x.k].name)}`, x.v, x.k === myInst, esc(E.instincts[x.k].focus))).join("")}
+        <p style="margin:12px 0 0">Your stacking is <b>${stack.join(" / ")}</b>. ${esc(E.instincts[stack[0]].name)} leads, and ${esc(E.instincts[stack[2]].name)} is your blind spot, the area that tends to get the least of your attention.</p></div>
+
+      <h3 class="sec">Your type ${t} subtypes</h3>
+      <div class="card rank">${subs.map(x => `<details class="rk sub${x.k === myInst ? " me" : ""}"${x.k === myInst ? " open" : ""}><summary><b>${x.k}</b><span class="nm">${esc(x.S.title)}${x.S.counter ? ` <span class="pill">Countertype</span>` : ""}</span><em>${pct100(x.v)}</em></summary>
+        <p>${esc(x.S.text)}</p><span class="eyebrow" style="margin-top:10px">Path of growth</span><p>${esc(x.S.growth)}</p></details>`).join("")}
+        <p class="fine" style="text-align:left;margin:10px 0 0">Each subtype is type ${t} shaped by one instinct. Yours is highlighted.</p></div>
+
+      <h3 class="sec">Your strongest type in each center</h3>
+      <div class="card">${tri.map(x => `<div class="kv"><span>${x.c} center</span><span>${x.k} · ${esc(E.types[x.k].name)}</span></div>`).join("")}
+        <p class="muted" style="margin:10px 0 0">Some teachers call this your tritype: ${tri.map(x => x.k).join("")}. Your core type leads, and the other two color how you think and feel.</p></div>
+
+      ${hist.length ? `<h3 class="sec">Earlier results</h3><div class="card">${hist.map(h => `<div class="kv"><span>${esc(new Date(h.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }))}</span><span>Type ${h.type} · ${esc(h.inst)}</span></div>`).join("")}</div>` : ""}
+      <div class="stack" style="margin-top:18px"><button class="btn ghost block" id="rt">Retake the assessment</button><button class="btn ghost block" data-go="known">Change my type by hand</button></div>`;
+    wire(el);
+    el.querySelector("#rt").onclick = () => { S.ennea.answers = new Array(NQ).fill(null); save(); go("test"); };
+  }
+  // Results carried over from the website quiz (?ennea=sx-4&s=t1.t2...t9-sp.so.sx)
+  function readWebResult() {
+    try {
+      const q = new URLSearchParams(location.search), r = (q.get("ennea") || "").toLowerCase(), s = q.get("s") || "";
+      const m = r.match(/^(sp|so|sx)-([1-9])$/), h = s.match(/^([\d.]+)-([\d.]+)$/);
+      if (m && h) {
+        const t = h[1].split(".").map(Number), n = h[2].split(".").map(Number);
+        if (t.length === 9 && n.length === 3 && t.concat(n).every(v => v >= 0 && v <= 100)) localStorage.setItem("jornada.pendingEnnea", JSON.stringify({ type: +m[2], inst: m[1].toUpperCase(), t, n, date: q.get("d") || new Date().toISOString() }));
+      }
+    } catch (e) {}
+  }
+  readWebResult();
+  function takePending() { let p = null; try { p = JSON.parse(localStorage.getItem("jornada.pendingEnnea")); } catch (e) {} return p; }
+  function applyPending(p) {
+    const types = p.t.map((v, i) => ({ k: i + 1, v: v / 100 })).sort((a, b) => (b.k === p.type) - (a.k === p.type) || b.v - a.v);
+    const inst = p.n.map((v, i) => ({ k: INST[i], v: v / 100 })).sort((a, b) => (b.k === p.inst) - (a.k === p.inst) || b.v - a.v);
+    recordScores(types, inst, "web", p.date);
+    try { localStorage.removeItem("jornada.pendingEnnea"); } catch (e) {}
+    save();
+  }
+  function enneaImport(el) {
+    const p = takePending(); if (!p) return go("ennea");
+    const cur = S.ennea.type ? `Type ${S.ennea.type}${S.ennea.inst ? " " + S.ennea.inst : ""}` : "";
+    el.innerHTML = `${top()}<span class="eyebrow">From the Jornada website</span><h2>Save these results?</h2>
+      <div class="card glow"><div class="ring"><div class="typebadge">${p.type}</div><div><h3 style="margin:0">${esc(E.types[p.type].name)}</h3><div class="muted">${esc(E.instincts[p.inst].name)} subtype</div></div></div></div>
+      <p class="muted">You took the assessment on the website. ${cur ? `This will replace ${esc(cur)} as your type. Your earlier results stay in your history.` : "Save them here to see your full ranking, wing and subtypes anytime."}</p>
+      <div class="stack" style="margin-top:18px"><button class="btn block" id="sv">Save to my Jornada</button><button class="btn ghost block" id="no">Not now</button></div>`;
+    el.querySelector("#sv").onclick = () => { applyPending(p); go("scores"); };
+    el.querySelector("#no").onclick = () => { try { localStorage.removeItem("jornada.pendingEnnea"); } catch (e) {} go("today"); };
   }
 
   // ---------- Human Design hub ----------
@@ -1072,6 +1186,12 @@
     const q = new URLSearchParams(location.search);
     if (q.get("billing") || location.hash === "#plan") return go("plan", q.get("billing") || "");
     if (migrated) S.migratedNote = true;
+    const pend = takePending();
+    if (pend) {
+      if (location.search) history.replaceState(null, "", location.pathname);
+      if (!S.ennea.scores && (!S.ennea.type || S.ennea.type === pend.type)) { applyPending(pend); if (S.onboarded) return go("scores"); }
+      else if (S.onboarded) return go("enneaImport");
+    }
     go(S.onboarded ? "today" : "welcome");
   }
 
