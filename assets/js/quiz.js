@@ -236,10 +236,10 @@
   function initLibrary(root) {
     root.innerHTML = TYPES.map(t => `
       <div class="qz-type reveal in">
-        <div class="qz-type-head"><span class="qz-num">${t}</span><div><span class="eyebrow">${esc(D.centers[D.types[t].center].label)}</span><h3>${esc(D.types[t].name)}</h3><p>${esc(D.types[t].motive)}</p></div></div>
+        <div class="qz-type-head"><span class="qz-num">${t}</span><div><span class="eyebrow">${esc(D.centers[D.types[t].center].label)}</span><h3><a href="type-${t}.html" style="color:inherit;text-decoration:none">${esc(D.types[t].name)}</a></h3><p>${esc(D.types[t].motive)}</p></div></div>
         <div class="qz-sibs">${INST.map(k => {
           const sid = `${k.toLowerCase()}-${t}`, S = D.subtypes[sid];
-          return `<a class="qz-sib" href="result.html?r=${sid}"><span class="eyebrow">${subLabel(k, t)}${S.counter ? " &middot; Countertype" : ""}</span><h4>${esc(S.title)}</h4><span class="more">Read profile &rarr;</span></a>`;
+          return `<a class="qz-sib" href="type-${t}-${{ SP: "self-preservation", SO: "social", SX: "one-to-one" }[k]}.html"><span class="eyebrow">${subLabel(k, t)}${S.counter ? " &middot; Countertype" : ""}</span><h4>${esc(S.title)}</h4><span class="more">Read profile &rarr;</span></a>`;
         }).join("")}</div>
       </div>`).join("");
   }
