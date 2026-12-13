@@ -1005,6 +1005,37 @@
   const locked = (title, text) => `<div class="card glow lock"><span class="eyebrow">Member</span><h3 style="margin:4px 0 6px">${esc(title)}</h3><p class="muted" style="margin:0 0 14px">${esc(text)}</p><button class="btn" data-go="plan">See membership</button></div>`;
   const usageLine = () => ME && ME.usage ? `${Math.max(0, ME.usage.limit - ME.usage.used)} of ${ME.usage.limit} questions left this month` : "";
 
+  // ---------- Rewardful (partner program) ----------
+  const partnersOn = () => !!(ME && ME.config && ME.config.features && ME.config.features.partners);
+  const rwReady = (ms) => new Promise(res => {
+    let done = false; const fin = () => { if (!done) { done = true; res(window.Rewardful || {}); } };
+    try { window.rewardful && window.rewardful("ready", fin); } catch (e) {}
+    setTimeout(fin, ms || 2500);                     // never block checkout if Rewardful doesn't load (ad blockers)
+  });
+  async function rwReferral() { const R = await rwReady(); return (R && R.referral) || ""; }
+  // Tell the server about a partner link this visitor arrived through (saved once, for our own reporting).
+  async function syncPartner() {
+    if (!partnersOn() || !window.rewardful) return;
+    const R = await rwReady(4000);
+    if (!R || !R.referral) return;
+    const tok = R.affiliate && R.affiliate.token;
+    if (ME.partner && (!tok || ME.partner.code === tok)) return;
+    const r = await api("/partner", { referral: R.referral, token: tok || "", clientVerified: !!R.affiliate });
+    if (r.ok) await refreshMe();
+  }
+  // A typed partner code: attribute this visitor in Rewardful (its documented "source" call), then wait for the referral.
+  async function applyPartnerSource(token) {
+    if (!window.rewardful) return {};
+    const before = (window.Rewardful && window.Rewardful.referral) || "";
+    try { window.rewardful("source", token); } catch (e) {}
+    for (let i = 0; i < 20; i++) {
+      await new Promise(r => setTimeout(r, 250));
+      const R = window.Rewardful || {};
+      if (R.referral && (R.referral !== before || (R.affiliate && R.affiliate.token && R.affiliate.token.toLowerCase() === token.toLowerCase()))) return R;
+    }
+    return window.Rewardful || {};
+  }
+
   async function boot() {
     if (!window.supabase || !CFG.supabaseUrl) { view.innerHTML = `<div class="fade"><p style="padding:40px 0">Jornada couldn't load. Please check your connection and refresh.</p></div>`; return; }
     SB = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: "pkce" } });
@@ -1036,6 +1067,8 @@
     KEY = LEGACY_KEY + "." + user.id;
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
     await refreshMe(); await loadPremium();
+    if (CFG.testServer && !document.getElementById("testbar")) document.body.insertAdjacentHTML("afterbegin", `<div id="testbar" style="position:fixed;top:0;left:0;right:0;z-index:999;background:#B4442C;color:#fff;font:600 12px/1.6 system-ui;text-align:center">TEST SERVER · Stripe test mode · <a href="?api=live" style="color:#fff">back to live</a></div>`);
+    syncPartner().catch(() => {});
     const q = new URLSearchParams(location.search);
     if (q.get("billing") || location.hash === "#plan") return go("plan", q.get("billing") || "");
     if (migrated) S.migratedNote = true;
@@ -1104,26 +1137,54 @@
     let banner = "";
     if (billing === "success" || billing === "beta" || billing === "trial") banner = `<div class="card glow" id="bn"><p style="margin:0">${member ? (billing === "beta" ? "Your beta membership is active. Welcome in." : billing === "trial" ? "Your free trial has started. Welcome in." : "Thank you. Your membership is active.") : "Thank you. Confirming your membership with Stripe..."}</p></div>`;
     if (billing === "cancel") banner = `<div class="card"><p style="margin:0">Checkout was canceled. Nothing was charged.</p></div>`;
+    const pt0 = m.partner && m.partner.trialEligible ? m.partner : null, fo = !member && m.offers && m.offers.founding;
+    if (billing === "partner" && pt0) banner = `<div class="card glow"><p style="margin:0">Partner code ${esc(pt0.code)} applied. Your first ${pt0.trialDays} days are free.</p></div>`;
+    else if (billing === "partner" && m.partner) banner = `<div class="card"><p style="margin:0">Partner code ${esc(m.partner.code)} is saved on your account. The free month is for new Members, so it doesn't apply here, but you can still join below.</p></div>`;
+    const cardNote = pt0 ? (pt0.requireCard ? `Your first ${pt0.trialDays} days are free. A card is needed to start, and you won't be charged until the free month ends. Cancel anytime before then and you pay nothing.` : `Your first ${pt0.trialDays} days are free, no card needed.`) : "Cancel anytime in one click.";
+    const lbl = k => esc((pt0 ? `Free month, then ` : "") + ((cfg.prices && cfg.prices[k]) || (k === "monthly" ? "$9.99 a month" : "$89 a year")));
     const benefits = ["The full birth chart wheel, transits, tips and astrology questions", "Your Human Design bodygraph", "Friends and compatibility, with charts side by side", "The full library and resources", `Ask Jornada up to ${(cfg.plans && cfg.plans.member.askLimitPerMonth) || 100} questions a month, with memory of your check-ins`, "In-depth whole-chart readings"];
     const betaEnd = m.beta && m.cancelAt;
     el.innerHTML = `${top("profile")}<span class="eyebrow">Your plan</span><h2>${esc(m.planName || "Seeker")}</h2>
       ${banner}
       <div class="card"><div class="kv"><span>Plan</span><span>${member ? `Member${m.interval ? (m.interval === "year" ? ", yearly" : ", monthly") : ""}` : "Seeker (free)"}</span></div>
         ${member && m.status === "past_due" && m.graceUntil ? `<div class="kv"><span>Payment</span><span style="color:#E58B6B">Payment failed. Member access continues until ${fmt(m.graceUntil)}.</span></div>` : ""}
+        ${member && m.price && !m.beta ? `<div class="kv"><span>Price</span><span>${esc(m.price)}</span></div>` : ""}
         ${member && m.cancelAt ? `<div class="kv"><span>${betaEnd ? "Free until" : "Ends"}</span><span>${fmt(m.cancelAt)}</span></div>` : member && m.periodEnd ? `<div class="kv"><span>Renews</span><span>${fmt(m.periodEnd)}</span></div>` : ""}
         <div class="kv"><span>Ask Jornada</span><span>${esc(usageLine())}</span></div></div>
-      ${m.trial ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Free trial</span><p>Your free trial runs until ${fmt(m.trial.endsAt)}. No card is on file, so you won't be charged.</p><p class="muted" style="margin:0">To stay a Member after that at ${esc((cfg.prices && cfg.prices.monthly) || "$9.99 a month")}, add a card in Manage billing before your trial ends. If you don't, you'll move to the free Seeker plan and keep everything you've saved.</p></div>` : ""}
+      ${m.trial ? (m.trial.partner && m.hasCard ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Free month</span><p style="margin:0">Your free month runs until ${fmt(m.trial.endsAt)}. After that your Member plan continues at ${esc(m.price || "")} on the card you added. To stop, cancel in Manage billing before then and you won't be charged.</p></div>` : `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Free trial</span><p>Your free trial runs until ${fmt(m.trial.endsAt)}. No card is on file, so you won't be charged.</p><p class="muted" style="margin:0">To stay a Member after that at ${esc(m.price || (cfg.prices && cfg.prices.monthly) || "$9.99 a month")}, add a card in Manage billing before your trial ends. If you don't, you'll move to the free Seeker plan and keep everything you've saved.</p></div>`) : ""}
       ${betaEnd ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Beta membership</span><p>Your free beta membership ends on ${fmt(m.cancelAt)}. You will not be charged. After that you move back to the free Seeker plan and keep everything you've saved.</p><p class="muted" style="margin:0 0 12px">Want to stay a Member? Add a card in Manage billing, then tap Keep Member.</p><button class="btn" id="kp">Keep Member after the beta</button><p class="msg" id="km"></p></div>` : ""}
       ${member ? `<button class="btn block" id="pt">Manage billing</button><p class="fine">Change plans, update your card, see invoices or cancel in one click.</p>`
         : `<div class="card"><span class="eyebrow">Become a Member</span><ul class="benefits">${benefits.map(b => `<li>${esc(b)}</li>`).join("")}</ul>
-            <div class="stack"><button class="btn block" data-co="monthly">${esc((cfg.prices && cfg.prices.monthly) || "$9.99 a month")}</button><button class="btn ghost block" data-co="annual">${esc((cfg.prices && cfg.prices.annual) || "$89 a year")}</button></div><p class="fine" style="margin-bottom:0">Cancel anytime in one click.</p></div>
-          <div class="card"><span class="eyebrow">Have a beta code?</span><div class="row" style="gap:8px;margin-top:8px"><input class="f" id="bc" placeholder="Enter code" autocapitalize="characters" style="margin:0;flex:1"><button class="btn" id="rd">Redeem</button></div><p class="msg" id="bm"></p><p class="fine" style="margin-bottom:0">No card needed. A beta code never charges you; you only continue as a paying Member if you choose to add a card.</p></div>`}
+            ${pt0 ? `<p class="muted" style="margin:0 0 10px">Partner code ${esc(pt0.code)}: your first ${pt0.trialDays} days are free.</p>` : ""}
+            <div class="stack"><button class="btn block" data-co="monthly">${lbl("monthly")}</button><button class="btn ghost block" data-co="annual">${lbl("annual")}</button></div><p class="fine" style="margin-bottom:0">${esc(cardNote)}</p></div>
+          ${fo ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Thank you for being here early</span><p>Because you joined Jornada before ${esc(new Date(((m.config && m.config.changeDate) || "2027-01-01") + "T12:00").toLocaleDateString(undefined, { month: "long", year: "numeric" }))}, you can become a Member at the founding price of ${esc(fo.label)}${pt0 ? ", after your free month" : ""}, if you join by ${esc(new Date(fo.until + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }))}. You keep that price for as long as you stay a Member.</p><button class="btn block" data-co="annual" data-founding="1">Join at ${esc(fo.label)}</button></div>` : ""}
+          <div class="card"><span class="eyebrow">${partnersOn() ? "Have a code?" : "Have a beta code?"}</span><div class="row" style="gap:8px;margin-top:8px"><input class="f" id="bc" placeholder="Enter code" autocapitalize="characters" style="margin:0;flex:1"><button class="btn" id="rd">${partnersOn() ? "Apply" : "Redeem"}</button></div><p class="msg" id="bm"></p><p class="fine" style="margin-bottom:0">${partnersOn() ? "Beta and gift codes never charge you and need no card. A partner code gives you your first month free." : "No card needed. A beta code never charges you; you only continue as a paying Member if you choose to add a card."}</p></div>`}
       <div class="card"><span class="eyebrow">Account</span><div class="kv"><span>Email</span><span>${esc(m.email || (USER && USER.email) || "")}</span></div><button class="link" id="so">Sign out</button></div>
       ${m.isAdmin ? `<button class="link" data-go="admin">Admin: beta codes and costs</button>` : ""}`;
     wire(el);
     const goUrl = async (path, body, msgEl) => { const r = await api(path, body || {}); if (r.ok && r.j.url) location.href = r.j.url; else if (msgEl) msgEl.textContent = r.j.error || "Something went wrong."; return r; };
-    el.querySelectorAll("[data-co]").forEach(b => b.onclick = () => { b.disabled = true; b.textContent = "Opening checkout..."; goUrl("/checkout", { interval: b.dataset.co }); });
-    const rd = el.querySelector("#rd"); if (rd) rd.onclick = () => { const c = el.querySelector("#bc").value.trim(); if (!c) return; rd.disabled = true; goUrl("/redeem", { code: c }, el.querySelector("#bm")).then(() => { rd.disabled = false; }); };
+    el.querySelectorAll("[data-co]").forEach(b => b.onclick = async () => {
+      b.disabled = true; b.textContent = "Opening checkout...";
+      const referral = partnersOn() ? await rwReferral() : "";
+      const r = await goUrl("/checkout", { interval: b.dataset.co, founding: !!b.dataset.founding, ...(referral ? { referral } : {}) });
+      if (!r.ok) { b.disabled = false; b.textContent = r.j.error || "Something went wrong. Try again."; }
+    });
+    const rd = el.querySelector("#rd"); if (rd) rd.onclick = async () => {
+      const c = el.querySelector("#bc").value.trim(), bm = el.querySelector("#bm"); if (!c) return;
+      rd.disabled = true; bm.textContent = "";
+      let r = await api("/redeem", { code: c });
+      if (!r.ok && r.j.partnerCheck && partnersOn()) {                 // the server couldn't check the code: ask Rewardful in the browser
+        const R = await applyPartnerSource(c);
+        r = await api("/redeem", { code: c, clientVerified: !!(R && R.affiliate) });
+      }
+      if (r.ok && r.j.url) { location.href = r.j.url; return; }
+      if (r.ok && r.j.partner) {
+        const R = (!ME.partner || ME.partner.code === r.j.partner) ? await applyPartnerSource(r.j.partner) : window.Rewardful || {};
+        if (R && R.referral) await api("/partner", { referral: R.referral, token: r.j.partner });
+        await refreshMe(); return go("plan", "partner");
+      }
+      bm.textContent = r.j.error || "Something went wrong."; rd.disabled = false;
+    };
     const pt = el.querySelector("#pt"); if (pt) pt.onclick = () => { pt.disabled = true; pt.textContent = "Opening..."; goUrl("/portal", {}); };
     const kp = el.querySelector("#kp"); if (kp) kp.onclick = async () => { kp.disabled = true; const r = await api("/keep", {}); if (r.ok) { await refreshMe(); go("plan"); } else { el.querySelector("#km").textContent = r.j.text || r.j.error || "Something went wrong."; kp.disabled = false; } };
     el.querySelector("#so").onclick = () => SB.auth.signOut();
@@ -1149,9 +1210,15 @@
           <label class="f">Expires on</label><input class="f" id="ce" type="date" value="${def}">
           <button class="btn block" id="cg" style="margin-top:14px">Create code</button><p class="msg" id="cmg"></p></div>
         <div class="card"><span class="eyebrow">Codes</span>${o.codes.length ? o.codes.map(c => `<div class="kv2"><b>${esc(c.code)} ${c.active ? "" : '<span class="tag">inactive</span>'}</b><span>${c.kind === "trial" ? `${c.days}-day free trial` : `${c.percentOff}% off for ${c.months} months`} · ${c.timesRedeemed} of ${c.maxRedemptions || "unlimited"} used · expires ${d(c.expiresAt)}${c.active ? ` · <button class="link" data-off="${esc(c.id)}" style="padding:0">Turn off</button>` : ""}</span></div>`).join("") : `<p class="muted">No codes yet.</p>`}</div>
-        <div class="card"><span class="eyebrow">Who redeemed</span>${o.redemptions.length ? `<table class="pt"><thead><tr><th>Email</th><th>Code</th><th>Date</th><th>Free until</th></tr></thead><tbody>${o.redemptions.map(x => `<tr><td>${esc(x.email || "")}</td><td>${esc(x.code)}${x.kind === "trial" ? " (trial)" : ""}</td><td>${d(x.redeemed_at)}</td><td>${d(x.free_until)}${x.converted_to_paid ? " · paid" : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No redemptions yet.</p>`}</div>
+        <div class="card"><span class="eyebrow">Who redeemed</span>${o.redemptions.length ? `<table class="pt"><thead><tr><th>Email</th><th>Code</th><th>Date</th><th>Free until</th></tr></thead><tbody>${o.redemptions.map(x => `<tr><td>${esc(x.email || "")}</td><td>${esc(x.code)}${x.kind === "trial" ? " (trial)" : x.kind === "partner_trial" ? " (partner trial)" : x.kind === "partner_comp" ? " (partner comp)" : ""}</td><td>${d(x.redeemed_at)}</td><td>${d(x.free_until)}${x.converted_to_paid ? " · paid" : ""}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No redemptions yet.</p>`}</div>
+        ${o.comps ? `<div class="card"><span class="eyebrow">Partner comp codes · ${o.comps.filter(c => c.redeemed).length} of ${o.comps.length} redeemed</span>
+          <p class="muted" style="margin:4px 0 10px">12 months of Member free, single use, no card, ends on its own. Unused codes expire June 30, 2027.</p>
+          ${o.comps.length < o.compsExpected ? `<button class="btn ghost" id="cpg">Create partner comp codes (${o.compsExpected - o.comps.length} to create)</button><p class="msg" id="cpm"></p>` : ""}
+          ${o.comps.length ? `<table class="pt"><thead><tr><th>Code</th><th>Status</th><th>Redeemed by</th><th>Free until</th></tr></thead><tbody>${o.comps.map(c => `<tr><td>${esc(c.code)}</td><td>${c.redeemed ? "Redeemed " + d(c.redeemedAt) : c.active ? "Unused" : "Off"}</td><td>${esc(c.email || "")}</td><td>${d(c.freeUntil)}</td></tr>`).join("")}</tbody></table>` : ""}</div>` : ""}
+        ${o.partners ? `<div class="card"><span class="eyebrow">People who came through a partner</span>${o.partners.length ? `<table class="pt"><thead><tr><th>Email</th><th>Partner</th><th>Plan</th><th>Joined</th></tr></thead><tbody>${o.partners.map(x => `<tr><td>${esc(x.email || "")}</td><td>${esc(x.partner_code)}</td><td>${esc(x.plan_status || x.plan)}${x.has_paid ? " · paid" : ""}</td><td>${d(x.created_at)}</td></tr>`).join("")}</tbody></table><p class="fine" style="margin-bottom:0">Commissions are tracked and paid in Rewardful.</p>` : `<p class="muted">None yet.</p>`}</div>` : ""}
+        ${o.testServer ? `<div class="card"><span class="eyebrow">Test tools</span><p class="muted">End a test account's free trial now, so its first test payment happens.</p><input class="f" id="tet" placeholder="gen+name@jornadaway.com"><button class="btn ghost" id="teb">End trial now</button><p class="msg" id="tem"></p></div>` : ""}
         <div class="card"><span class="eyebrow">Ask Jornada cost by person and month</span>${o.costs.length ? `<table class="pt"><thead><tr><th>Email</th><th>Month</th><th>Qs</th><th>Cost</th></tr></thead><tbody>${o.costs.map(x => `<tr><td>${esc(x.email || "")}</td><td>${esc(x.month)}</td><td>${x.questions}</td><td>$${Number(x.cost_usd || 0).toFixed(3)}</td></tr>`).join("")}</tbody></table>` : `<p class="muted">No questions yet.</p>`}</div>
-        <div class="card"><span class="eyebrow">Members</span>${o.members.length ? o.members.map(x => `<div class="kv"><span>${esc(x.email || "")}</span><span>${esc(x.plan_status || "")}${x.beta_code ? " · beta " + esc(x.beta_code) : x.plan_interval ? " · " + esc(x.plan_interval) : ""}</span></div>`).join("") : `<p class="muted">No members yet.</p>`}</div>
+        <div class="card"><span class="eyebrow">Members</span>${o.members.length ? o.members.map(x => `<div class="kv"><span>${esc(x.email || "")}</span><span>${esc(x.plan_status || "")}${x.beta_code ? " · beta " + esc(x.beta_code) : x.plan_interval ? " · " + esc(x.plan_interval) : ""}${x.plan_amount != null && !x.beta_code ? " · $" + (x.plan_amount / 100).toFixed(2) : ""}${x.partner_code ? " · via " + esc(x.partner_code) : ""}</span></div>`).join("") : `<p class="muted">No members yet.</p>`}</div>
         <div class="card"><span class="eyebrow">Setup</span><p class="muted">Run after changing prices in the config, or when switching Stripe to live mode.</p><button class="btn ghost" id="sy">Sync Stripe</button> <button class="btn ghost" id="md">Check AI models</button><pre class="out" id="so2"></pre></div>`;
       wire(el);
       el.querySelector("#ck").onchange = e => { const t = e.target.value === "trial"; el.querySelector("#cml").textContent = t ? "Free days" : "Free months"; el.querySelector("#cm").value = t ? 45 : 3; };
@@ -1162,6 +1229,8 @@
         if (r2.ok) go("admin"); else { mg.textContent = r2.j.error || "Couldn't create the code."; b.disabled = false; }
       };
       el.querySelectorAll("[data-off]").forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; } await api("/admin/codes/deactivate", { id: b.dataset.off }); go("admin"); });
+      const cpg = el.querySelector("#cpg"); if (cpg) cpg.onclick = async () => { cpg.disabled = true; cpg.textContent = "Creating codes..."; const r4 = await api("/admin/comps", {}); if (r4.ok) go("admin"); else { el.querySelector("#cpm").textContent = r4.j.error || "Couldn't create them."; cpg.disabled = false; } };
+      const teb = el.querySelector("#teb"); if (teb) teb.onclick = async () => { teb.disabled = true; const r4 = await api("/admin/test/end-trial", { email: el.querySelector("#tet").value.trim() }); el.querySelector("#tem").textContent = r4.ok ? "Trial ended. Status: " + r4.j.status : (r4.j.error || "Couldn't end it."); teb.disabled = false; };
       const out = el.querySelector("#so2");
       el.querySelector("#sy").onclick = async () => { out.textContent = "Syncing..."; const r3 = await api("/admin/setup", {}); out.textContent = JSON.stringify(r3.j, null, 2); };
       el.querySelector("#md").onclick = async () => { out.textContent = "Checking..."; const r3 = await api("/admin/models"); out.textContent = JSON.stringify(r3.j.configured || r3.j, null, 2); };

@@ -4,9 +4,19 @@ window.JORNADA_CONFIG = {
   apiBase: "https://jornada-ask.gen-04c.workers.dev",
   supabaseUrl: "https://qywovenzjzdxoaucegse.supabase.co",
   supabaseKey: "sb_publishable_X3NMZm6ry6z4ORPoaHwOGg_DFUx9MLl",
+  apiBaseTest: "https://jornada-ask-test.gen-04c.workers.dev",   // test server (Stripe test mode). Open the app with ?api=test to use it, ?api=live to go back.
+  rewardfulKey: "8d872a",                                        // Rewardful public API key (safe to publish)
   googleSignIn: false,
   rachelBooking: "https://cal.com/jornada-rachel"
 };
+(function () {
+  try {
+    const c = window.JORNADA_CONFIG, q = new URLSearchParams(location.search).get("api");
+    if (q === "test") localStorage.setItem("jornada.api", "test");
+    if (q === "live") localStorage.removeItem("jornada.api");
+    if (localStorage.getItem("jornada.api") === "test" && c.apiBaseTest) { c.apiBase = c.apiBaseTest; c.testServer = true; }
+  } catch (e) {}
+})();
 
 /* Jornada content library: curated, editable copy that the app combines into daily guidance.
    Edit freely. Keep the voice warm, plain and grounded. */
