@@ -821,8 +821,8 @@
       ${ch.rising ? "" : `<p class="fine">Without a birth time the wheel starts at 0° Aries and has no houses, Ascendant or Midheaven. <button class="link" id="addb2" style="padding:0">Add your birth time</button></p>`}
       ${chartPortrait(ch)}
       <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : ""}</div>
-      <div class="card"><span class="eyebrow">Placements</span><table class="pt"><thead><tr><th></th><th>Planet</th><th>Sign</th><th>Degree</th><th>House</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
+      <details class="card aspects"><summary><span class="eyebrow" style="margin:0">Placements</span><span class="link" style="padding:0">Show all</span></summary><table class="pt"><thead><tr><th></th><th>Planet</th><th>Sign</th><th>Degree</th><th>House</th></tr></thead><tbody>${rows}</tbody></table></details>
       <details class="card aspects"><summary><span class="eyebrow" style="margin:0">Major aspects</span><span class="link" style="padding:0">Show ${asp.length}</span></summary>${asp.map(a => { const pr = pairOf(a.a, a.b); return `<div class="kv2"><b>${g(a.a)} ${esc(a.a)} <i style="color:${ASP_COL[a.family]}">${esc(AX.aspects[a.key].name)}</i> ${g(a.b)} ${esc(a.b)}</b><span>${pr ? esc(pr[0]) : esc(AX.aspects[a.key].text)}</span></div>`; }).join("")}</details>
       <p class="fine">${S.system === "vedic" ? "Vedic (sidereal) positions use the Lahiri ayanamsa. Rahu and Ketu are the mean lunar nodes." : "Western (tropical) zodiac, Whole Sign houses, mean lunar node."}</p>`;
   }
