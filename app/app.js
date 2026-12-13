@@ -1229,7 +1229,7 @@
         if (r2.ok) go("admin"); else { mg.textContent = r2.j.error || "Couldn't create the code."; b.disabled = false; }
       };
       el.querySelectorAll("[data-off]").forEach(b => b.onclick = async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; } await api("/admin/codes/deactivate", { id: b.dataset.off }); go("admin"); });
-      const cpg = el.querySelector("#cpg"); if (cpg) cpg.onclick = async () => { cpg.disabled = true; cpg.textContent = "Creating codes..."; const r4 = await api("/admin/comps", {}); if (r4.ok) go("admin"); else { el.querySelector("#cpm").textContent = r4.j.error || "Couldn't create them."; cpg.disabled = false; } };
+      const cpg = el.querySelector("#cpg"); if (cpg) cpg.onclick = async () => { cpg.disabled = true; cpg.textContent = "Creating codes..."; let r4 = await api("/admin/comps", {}); while (r4.ok && r4.j.remaining > 0) { cpg.textContent = `Creating codes... ${r4.j.remaining} left`; r4 = await api("/admin/comps", {}); } if (r4.ok) go("admin"); else { el.querySelector("#cpm").textContent = r4.j.error || "Couldn't create them."; cpg.disabled = false; } };
       const teb = el.querySelector("#teb"); if (teb) teb.onclick = async () => { teb.disabled = true; const r4 = await api("/admin/test/end-trial", { email: el.querySelector("#tet").value.trim() }); el.querySelector("#tem").textContent = r4.ok ? "Trial ended. Status: " + r4.j.status : (r4.j.error || "Couldn't end it."); teb.disabled = false; };
       const out = el.querySelector("#so2");
       el.querySelector("#sy").onclick = async () => { out.textContent = "Syncing..."; const r3 = await api("/admin/setup", {}); out.textContent = JSON.stringify(r3.j, null, 2); };
