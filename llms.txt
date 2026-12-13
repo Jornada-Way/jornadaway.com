@@ -1,0 +1,82 @@
+# Jornada
+
+> Jornada (Spanish for "a journey") is a self-awareness practice and app from Jornada Way LLC in Santa Fe, New Mexico. It brings together astrology (Western and Vedic), the Enneagram and Human Design, along with tarot and ceremony in nature. Jornada offers a free Enneagram assessment with 27 subtype profiles, the Jornada app, and one-to-one guidance with its guides. Jornada is spiritual guidance and education, not therapy or medical care.
+
+## The Jornada app
+- [The Jornada App](https://jornadaway.com/app.html): a web app that reads your birth chart, Enneagram type and Human Design together. Daily reflection, transits and week ahead, Enneagram practices, Human Design bodygraph, mood check-ins, private journal, friends and compatibility, and Ask Jornada, an AI guide. Free Seeker plan; Member is $11.99 a month or $99 a year. Open it at https://jornadaway.com/app/
+- Works in any browser on phone, tablet or computer. Western tropical or Vedic sidereal zodiac.
+
+## Doors (the tools)
+- [Enneagram](https://jornadaway.com/doors/enneagram.html): Nine patterns of the personality, and the path of growth hidden inside each one.
+- [Astrology](https://jornadaway.com/doors/astrology.html): The map of the sky at the moment you arrived, read as a story about who you are becoming.
+- [Human Design](https://jornadaway.com/doors/human-design.html): A blueprint of how your energy works, so you can make decisions that feel true.
+- [Tarot](https://jornadaway.com/doors/tarot.html): Archetypal images that open a conversation with your intuition.
+- [Ceremony with Nature](https://jornadaway.com/doors/ceremony.html): Ritual on the land. The oldest teacher, and often the most honest one.
+
+## Enneagram library
+- [Free Enneagram assessment](https://jornadaway.com/doors.html#enneagram): 48 statements, about 8 minutes, identifies your type and instinctual subtype.
+- [All 27 Enneagram subtypes](https://jornadaway.com/enneagram/index.html)
+- [Enneagram Type 1: The Reformer](https://jornadaway.com/enneagram/type-1.html): I want to be good, right and above reproach. Subtypes: [Self-Preservation 1, The Worrywart](https://jornadaway.com/enneagram/type-1-self-preservation.html), [Social 1, The Teacher](https://jornadaway.com/enneagram/type-1-social.html), [One-to-One 1, Zeal](https://jornadaway.com/enneagram/type-1-one-to-one.html)
+- [Enneagram Type 2: The Helper](https://jornadaway.com/enneagram/type-2.html): I want to be loved and needed by others. Subtypes: [Self-Preservation 2, Privilege](https://jornadaway.com/enneagram/type-2-self-preservation.html), [Social 2, Ambition](https://jornadaway.com/enneagram/type-2-social.html), [One-to-One 2, Seduction](https://jornadaway.com/enneagram/type-2-one-to-one.html)
+- [Enneagram Type 3: The Achiever](https://jornadaway.com/enneagram/type-3.html): I want to be valued for what I accomplish. Subtypes: [Self-Preservation 3, Security](https://jornadaway.com/enneagram/type-3-self-preservation.html), [Social 3, Prestige](https://jornadaway.com/enneagram/type-3-social.html), [One-to-One 3, Charisma](https://jornadaway.com/enneagram/type-3-one-to-one.html)
+- [Enneagram Type 4: The Individualist](https://jornadaway.com/enneagram/type-4.html): I want to find and express my true, unique self. Subtypes: [Self-Preservation 4, Tenacity](https://jornadaway.com/enneagram/type-4-self-preservation.html), [Social 4, Shame](https://jornadaway.com/enneagram/type-4-social.html), [One-to-One 4, Competition](https://jornadaway.com/enneagram/type-4-one-to-one.html)
+- [Enneagram Type 5: The Investigator](https://jornadaway.com/enneagram/type-5.html): I want to understand and to feel competent and self-sufficient. Subtypes: [Self-Preservation 5, The Castle](https://jornadaway.com/enneagram/type-5-self-preservation.html), [Social 5, Totem](https://jornadaway.com/enneagram/type-5-social.html), [One-to-One 5, Confidant](https://jornadaway.com/enneagram/type-5-one-to-one.html)
+- [Enneagram Type 6: The Loyalist](https://jornadaway.com/enneagram/type-6.html): I want to feel safe, supported and prepared. Subtypes: [Self-Preservation 6, Warmth](https://jornadaway.com/enneagram/type-6-self-preservation.html), [Social 6, Duty](https://jornadaway.com/enneagram/type-6-social.html), [One-to-One 6, Strength and Beauty](https://jornadaway.com/enneagram/type-6-one-to-one.html)
+- [Enneagram Type 7: The Enthusiast](https://jornadaway.com/enneagram/type-7.html): I want to stay free, satisfied and open to possibility. Subtypes: [Self-Preservation 7, Keepers of the Nest](https://jornadaway.com/enneagram/type-7-self-preservation.html), [Social 7, Sacrifice](https://jornadaway.com/enneagram/type-7-social.html), [One-to-One 7, Fascination](https://jornadaway.com/enneagram/type-7-one-to-one.html)
+- [Enneagram Type 8: The Challenger](https://jornadaway.com/enneagram/type-8.html): I want to be strong and in control of my own life. Subtypes: [Self-Preservation 8, Satisfaction](https://jornadaway.com/enneagram/type-8-self-preservation.html), [Social 8, Solidarity](https://jornadaway.com/enneagram/type-8-social.html), [One-to-One 8, Possession](https://jornadaway.com/enneagram/type-8-one-to-one.html)
+- [Enneagram Type 9: The Peacemaker](https://jornadaway.com/enneagram/type-9.html): I want inner peace and harmony around me. Subtypes: [Self-Preservation 9, Appetite](https://jornadaway.com/enneagram/type-9-self-preservation.html), [Social 9, Participation](https://jornadaway.com/enneagram/type-9-social.html), [One-to-One 9, Merging](https://jornadaway.com/enneagram/type-9-one-to-one.html)
+
+## Guides and offerings
+- [Offerings](https://jornadaway.com/offerings.html): spiritual guidance (single sessions and 3- or 6-month journeys), Enneagram and astrology readings, dreamwork, psychedelic integration support (no substances provided), tarot readings, nature walks and ceremonial retreats.
+- [Rachel](https://jornadaway.com/about/rachel.html): spiritual guide; ceremony, nature, dreams, Enneagram and astrology.
+- [Scarlet](https://jornadaway.com/about/scarlet.html): writer and Jungian-informed tarot reader.
+- [About Jornada](https://jornadaway.com/about.html)
+
+## Policies
+- [Terms of Service](https://jornadaway.com/terms.html)
+- [Privacy Policy](https://jornadaway.com/privacy.html)
+- [Refund Policy](https://jornadaway.com/refunds.html)
+
+## Contact
+- hello@jornadaway.com
+
+## Frequently asked questions
+### What is Jornada?
+Jornada (Spanish for a journey) is a self-awareness practice and app from Jornada Way, based in Santa Fe, New Mexico. It brings together astrology, the Enneagram and Human Design, along with tarot and ceremony in nature, so each system can shed light on what the others miss.
+
+### What does Jornada offer?
+The Jornada app, a free Enneagram assessment with all 27 subtype profiles, and one-to-one guidance with Jornada's guides: spiritual guidance, Enneagram and astrology readings, dreamwork, tarot readings, nature walks and ceremonial retreats.
+
+### Is the Jornada Enneagram test free?
+Yes. The Jornada Enneagram assessment is free, takes about eight minutes and identifies your type and your instinctual subtype, one of 27 profiles, with a path of growth and a daily practice.
+
+### Who are the Jornada guides?
+Rachel, a spiritual guide who works with ceremony, nature, dreams, the Enneagram and astrology, and Scarlet, a writer and Jungian-informed tarot reader.
+
+### Is Jornada therapy?
+No. Jornada offers spiritual guidance and tools for reflection and self-awareness. It is not psychotherapy, medical care or a substitute for either.
+
+### What is the Jornada app?
+A web app for self-awareness that combines your birth chart, your Enneagram type and your Human Design in one place. It gives you a daily reflection, your transits and week ahead, Enneagram practices, your bodygraph, check-ins, a private journal, compatibility with friends and Ask Jornada, a guide you can ask anything.
+
+### Is the Jornada app free?
+You can start free on the Seeker plan, which includes a daily reflection, your Enneagram type, check-ins, a journal and a few Ask Jornada questions a month. Member, at $11.99 a month or $99 a year, adds the full chart wheel and transits, Human Design, compatibility, the full library and 100 questions a month.
+
+### How is Jornada different from an astrology-only app?
+Jornada reads astrology, the Enneagram and Human Design together, so your daily reflection draws on your chart and your personality type at once. It also offers practices for growth rather than predictions, and it is made by guides who work with these tools with people one to one.
+
+### Does Jornada use Western or Vedic astrology?
+Both. You can read your chart in the Western tropical zodiac or the Vedic sidereal zodiac and switch at any time.
+
+### Do I need my exact birth time?
+It helps. Your Rising sign and houses depend on your birth time. If you do not know it, the app still works and shows everything that does not depend on the time.
+
+### Does it work on my phone?
+Yes. The Jornada app runs in the browser at jornadaway.com/app on any phone, tablet or computer, and you can add it to your home screen. Your account keeps your data in sync across devices.
+
+### Is my information private?
+Yes. Jornada does not sell your information or show ads, and you can download or erase your data at any time. See the Privacy Policy for details.
+
+### Is Ask Jornada a therapist?
+No. Ask Jornada is an AI guide for reflection on your chart, your type and what is on your mind. It is not therapy or medical advice.
+
