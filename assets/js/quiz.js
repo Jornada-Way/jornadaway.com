@@ -9,6 +9,8 @@
   const base = document.body.dataset.base || "";
   const instName = k => D.instincts[k].name;
   const subLabel = (inst, type) => `${instName(inst)} ${type}`;
+  const LAST = "jornada.ennea.last";
+  const lastResult = () => { try { const x = JSON.parse(localStorage.getItem(LAST)); return x && x.r ? x : null; } catch (e) { return null; } };
 
   // ---------- Quiz ----------
   function initQuiz(root) {
@@ -33,6 +35,7 @@
             <li><strong>${Q.length} statements, about 8 minutes.</strong> We measure your core motivation and your instinctual drive to find one of 27 subtypes.</li>
           </ul>
           <button class="btn btn-primary qz-start" type="button">Begin the Assessment</button>
+          ${lastResult() ? `<p class="qz-last"><a href="${base}enneagram/result.html?r=${lastResult().r}${lastResult().hash}">See your last results</a></p>` : ""}
           <p class="qz-fine">This assessment is an educational and self-reflection tool. It is not a clinical diagnostic instrument and does not replace professional psychological advice, therapy or medical care.</p>
         </div>`;
       root.querySelector(".qz-start").addEventListener("click", () => { i = 0; question(); scrollTop(); });
@@ -99,6 +102,7 @@
       const r = score();
       const go = (type, inst) => {
         const hash = "#s=" + r.raw.types.join(".") + "-" + r.raw.inst.join(".");
+        try { localStorage.setItem(LAST, JSON.stringify({ r: `${inst.toLowerCase()}-${type}`, hash, date: new Date().toISOString() })); } catch (e) {}
         location.href = `${base}enneagram/result.html?r=${inst.toLowerCase()}-${type}${hash}`;
       };
       const pickInst = type => {
@@ -129,25 +133,35 @@
     const label = subLabel(inst, type);
     document.title = `${label}: ${S.title} | Jornada Enneagram`;
 
-    let scores = null;
+    let scores = null, saved = lastResult();
+    if (!/s=/.test(location.hash) && saved && saved.r === id) history.replaceState(null, "", location.pathname + location.search + saved.hash);
+    if (!saved || saved.r !== id) saved = null;
     const h = location.hash.match(/s=([\d.]+)-([\d.]+)/);
     if (h) {
       const t = h[1].split(".").map(Number), n = h[2].split(".").map(Number);
       if (t.length === 9 && n.length === 3) scores = { t, n };
     }
     const bars = (rows, top) => rows.map(r => `
-      <div class="qz-row${r.k === top ? " top" : ""}"><span class="qz-rl">${esc(r.l)}</span>
+      <div class="qz-row${r.k === top ? " top" : ""}"><span class="qz-rl">${r.n ? `<b class="qz-rank">${r.n}</b>` : ""}${esc(r.l)}</span>
       <span class="qz-track"><span style="width:${Math.max(3, r.v)}%"></span></span><span class="qz-rv">${r.v}</span></div>`).join("");
 
+    const wings = [type === 1 ? 9 : type - 1, type === 9 ? 1 : type + 1];
+    const wingTop = scores ? (Math.abs(scores.t[wings[0] - 1] - scores.t[wings[1] - 1]) <= 4 ? 0 : scores.t[wings[0] - 1] > scores.t[wings[1] - 1] ? wings[0] : wings[1]) : 0;
+    const stack = scores ? INST.slice().sort((a, b) => (b === inst) - (a === inst) || scores.n[INST.indexOf(b)] - scores.n[INST.indexOf(a)]) : INST;
+    const appUrl = scores ? `${base}app/?ennea=${id}&s=${scores.t.join(".")}-${scores.n.join(".")}${saved ? "&d=" + encodeURIComponent(saved.date) : ""}` : `${base}app/`;
     const scoreHtml = scores ? `
       <section class="soft">
         <div class="wrap">
           <div class="center" style="margin-bottom:44px"><span class="eyebrow">Your Results</span><h2>How your answers landed</h2>
           <p class="lede">Scores show how strongly each pattern showed up, from 0 to 100. Close scores are worth exploring, since many people see themselves in more than one type.</p></div>
           <div class="qz-scores">
-            <div class="qz-panel"><h3>Core type</h3>${bars(TYPES.map((t, i) => ({ k: t, l: `${t} ${D.types[t].name.replace("The ", "")}`, v: scores.t[i] })), type)}</div>
-            <div class="qz-panel"><h3>Instinct</h3>${bars(INST.map((k, i) => ({ k, l: instName(k), v: scores.n[i] })), inst)}
-              <p class="qz-note">Your dominant instinct is <strong>${instName(inst)}</strong>, centered on ${D.instincts[inst].focus}.</p></div>
+            <div class="qz-panel"><h3>All nine types, ranked</h3>${bars(TYPES.map((t, i) => ({ k: t, l: `${t} ${D.types[t].name.replace("The ", "")}`, v: scores.t[i] })).sort((a, b) => (b.k === type) - (a.k === type) || b.v - a.v).map((r, n) => Object.assign(r, { n: n + 1 })), type)}</div>
+            <div>
+              <div class="qz-panel"><h3>Your wing</h3>${bars(wings.map(w => ({ k: w, l: `${type}w${w} ${D.types[w].name.replace("The ", "")}`, v: scores.t[w - 1] })), wingTop)}
+                <p class="qz-note">${wingTop ? `You lean toward a <strong>${wingTop} wing</strong>, so your ${type} core takes on some of ${D.types[wingTop].name.replace("The ", "the ")}.` : `Your two wings scored almost the same, so you may draw on both.`}</p></div>
+              <div class="qz-panel" style="margin-top:22px"><h3>Instincts</h3>${bars(stack.map((k, n) => ({ k, n: n + 1, l: instName(k), v: scores.n[INST.indexOf(k)] })), inst)}
+                <p class="qz-note">Your stacking is <strong>${stack.join(" / ")}</strong>. ${instName(stack[0])} leads, centered on ${D.instincts[stack[0]].focus}. ${instName(stack[2])} is your blind spot.</p></div>
+            </div>
           </div>
         </div>
       </section>` : "";
@@ -164,7 +178,7 @@
           <img class="qz-hero-mark" src="${base}assets/img/mark-teal.svg" alt="">
           <div class="qz-badge"><span>${type}</span><span>${inst}</span></div>
           <h1>${esc(S.title)}</h1>
-          <p class="lede">${label} &middot; ${esc(T.name)}${S.counter ? ' &middot; <span class="qz-counter">Countertype</span>' : ""}</p>
+          <p class="lede">${label} &middot; ${esc(T.name)}${scores && wingTop ? ` &middot; ${type}w${wingTop}` : ""}${S.counter ? ' &middot; <span class="qz-counter">Countertype</span>' : ""}</p>
         </div>
       </section>
 
@@ -215,21 +229,14 @@
             </div>
           </div>
         </div>
-      </section>
-      <section class="form-band center">
-        <div class="wrap">
-          <span class="eyebrow" style="color:var(--nightsky)">The Jornada App</span>
-          <h2>Your daily practice, in your pocket</h2>
-          <p class="lede">The Jornada app will bring your subtype's daily growth prompts, reflection and progress tracking together with astrology and Human Design. Join the waitlist to be among the first to begin.</p>
-          <form class="waitlist" data-form="waitlist">
-            <input type="email" name="email" placeholder="Your email" required aria-label="Email">
-            <input type="hidden" name="list" value="app-waitlist">
-            <input type="hidden" name="enneagram" value="${label}">
-            <button class="btn" type="submit">Join the Waitlist</button>
-          </form>
-          <p class="form-note"></p>
-        </div>
       </section>`;
+    const band = document.querySelector(".app-band");
+    if (band && scores) {
+      const a = band.querySelector("a.btn-dark"), h2 = band.querySelector("h2"), p = band.querySelector("p.lede");
+      if (h2) h2.textContent = "Keep your results with you";
+      if (p) p.textContent = "Save these results in the Jornada app to come back to your ranking, your wing and your subtypes anytime, alongside daily guidance for your type and your birth chart.";
+      if (a) { a.href = appUrl; a.textContent = "Save my results in the app"; }
+    }
   }
 
   // ---------- Library ----------
