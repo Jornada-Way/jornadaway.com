@@ -319,3 +319,9 @@ a.tool p { flex: 1; }
   .app-split.flip .phone { order: -1; }
   .phone { max-width: 260px; }
 }
+
+/* Legal pages */
+.legal-page p { color: var(--grey-4); line-height: 1.75; }
+.legal-page a { color: var(--cosmic-blue); text-decoration: underline; text-underline-offset: 2px; }
+.legal-page h2 { color: var(--nightsky); }
+.site-footer .legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
