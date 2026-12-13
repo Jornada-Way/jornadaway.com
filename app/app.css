@@ -278,3 +278,6 @@ details.card.aspects[open] summary .link { visibility: visible; font-size: 0; }
 details.card.aspects[open] summary .link::after { content: "Hide"; font-size: .9rem; }
 .kdays .kv:first-of-type { border-top: 0; }
 .logolink { display: inline-block; line-height: 0; }
+.card.glow .kv2 { border-top-color: rgba(255,255,255,.1); }
+.card.glow .kv2 b { color: var(--teal); font-family: var(--sans); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; }
+.card.glow .kv2 span { color: #fff; font-size: .95rem; }
