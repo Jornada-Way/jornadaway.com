@@ -204,7 +204,7 @@
         <div class="wrap">
           <div class="center" style="margin-bottom:50px"><span class="eyebrow">Reflection Pillars</span><h2>From autopilot to presence</h2>
           <p class="lede">Self-awareness is not about changing who you are. It is about uncovering who you became in order to survive, and choosing who you want to be now.</p></div>
-          <div class="tools" style="grid-template-columns:repeat(3,1fr)">
+          <div class="tools grid3">
             ${D.pillars.map(p => `<div class="tool"><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p></div>`).join("")}
           </div>
         </div>
