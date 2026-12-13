@@ -240,3 +240,4 @@ ul.benefits li::before { content: ""; position: absolute; left: 2px; top: 13px; 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 pre.out { white-space: pre-wrap; font-size: .72rem; color: var(--g2); background: rgba(0,0,0,.3); border-radius: 10px; padding: 10px; margin: 12px 0 0; max-height: 280px; overflow: auto; }
 pre.out:empty { display: none; }
+.fine a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
