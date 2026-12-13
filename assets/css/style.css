@@ -299,3 +299,23 @@ a.tool p { flex: 1; }
 .offer-actions .btn { margin-top: 0; padding: 10px 15px; }
 .pay-alt { font-family: var(--sans); font-size: .82rem; color: var(--grey-3); margin: 10px 0 0; flex: 0; }
 .pay-alt a { color: var(--cosmic-blue); text-decoration: underline; }
+
+/* Jornada app features */
+.app-tone { background: radial-gradient(120% 90% at 20% 10%, rgba(45,90,122,.35), transparent 60%), var(--nightsky); }
+.app-split { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 80px; }
+.app-split.flip { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); }
+.phone {
+  justify-self: center; width: 100%; max-width: 300px; aspect-ratio: 390 / 844; overflow: hidden;
+  border-radius: 40px; border: 9px solid #0b0b0b; background: #0b0b0b;
+  box-shadow: 0 0 0 1px rgba(159,220,207,.25), 0 30px 80px rgba(0,0,0,.55);
+}
+.split .phone img, .phone img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: top; border-radius: 31px; display: block; }
+.light .phone, .soft .phone { box-shadow: 0 0 0 1px rgba(19,19,19,.08), 0 30px 70px rgba(19,19,19,.22); }
+.btn-dark { background: var(--nightsky); color: var(--lunar); }
+.btn-outline-dark { border-color: var(--nightsky); color: var(--nightsky); background: transparent; }
+.btn-outline-dark:hover { background: var(--nightsky); color: var(--lunar); }
+@media (max-width: 900px) {
+  .app-split, .app-split.flip { grid-template-columns: 1fr; gap: 44px; }
+  .app-split.flip .phone { order: -1; }
+  .phone { max-width: 260px; }
+}
