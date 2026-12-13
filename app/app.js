@@ -517,23 +517,34 @@
   function personChart(pp) {
     try { return Astro.chart({ date: pp.date, time: pp.time || null, zone: pp.place ? pp.place.zone : "UTC", lat: pp.place ? pp.place.lat : null, lon: pp.place ? pp.place.lon : null }, S.system); } catch (e) { return null; }
   }
-  function person(el) {
+  function person(el, editId) {
     if (!isMember()) { el.innerHTML = `${top("profile")}<span class="eyebrow">Friends and compatibility</span><h2>Add someone</h2>${locked("Friends and compatibility", "Compare your charts side by side and see a friendship overview drawn from both Enneagram types and both charts.")}`; return wire(el); }
-    let place = null, type = null;
-    el.innerHTML = `${top("profile")}<span class="eyebrow">Compatibility</span><h2>Add someone</h2><p class="muted">A partner, friend or family member. Only you can see this.</p>
-      <label class="f" for="pn">Name</label><input class="f" id="pn">
-      <label class="f" for="pd">Birth date</label><input class="f" type="date" id="pd">
-      <label class="f" for="pt">Birth time <span class="muted">(optional)</span></label><input class="f" type="time" id="pt">
-      <label class="f" for="bp">Birthplace <span class="muted">(optional, needed for Rising)</span></label><input class="f" id="bp" placeholder="City" autocomplete="off"><div class="results" id="rs" hidden></div><div class="picked" id="pk"></div>
+    const ex = editId ? S.people.find(x => x.id === editId) : null;
+    let place = ex ? ex.place || null : null, type = ex ? ex.type || null : null, inst = ex ? ex.inst || null : null;
+    el.innerHTML = `${ex ? `<div class="top"><button class="link" id="bk">Back</button><span></span></div>` : top("profile")}<span class="eyebrow">${ex ? "Friends and compatibility" : "Compatibility"}</span><h2>${ex ? "Edit " + esc(ex.name) : "Add someone"}</h2><p class="muted">${ex ? "Update their birth details or Enneagram type. Your comparison refreshes as soon as you save." : "A partner, friend or family member. Only you can see this."}</p>
+      <label class="f" for="pn">Name</label><input class="f" id="pn" value="${ex ? esc(ex.name) : ""}">
+      <label class="f" for="pd">Birth date</label><input class="f" type="date" id="pd" value="${ex ? esc(ex.date || "") : ""}">
+      <label class="f" for="pt">Birth time <span class="muted">(optional)</span></label><input class="f" type="time" id="pt" value="${ex ? esc(ex.time || "") : ""}">
+      <label class="f" for="bp">Birthplace <span class="muted">(optional, needed for Rising)</span></label><input class="f" id="bp" placeholder="${place ? "Search to change" : "City"}" autocomplete="off"><div class="results" id="rs" hidden></div><div class="picked" id="pk"></div>
       <label class="f">Their Enneagram type <span class="muted">(optional)</span></label>
-      <div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="chip" data-t="${n}">${n}</button>`).join("")}</div>
-      <div style="margin-top:24px"><button class="btn block" id="sv" disabled>See compatibility</button></div>`;
+      <div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button class="chip${type === n ? " on" : ""}" data-t="${n}">${n}</button>`).join("")}</div>
+      <label class="f">Their instinct <span class="muted">(optional)</span></label>
+      <div class="chips">${INST.map(k => `<button class="chip${inst === k ? " on" : ""}" data-i="${k}">${E.instincts[k].name}</button>`).join("")}</div>
+      <div style="margin-top:24px"><button class="btn block" id="sv">${ex ? "Save changes" : "See compatibility"}</button></div>`;
     wire(el);
-    const pn = el.querySelector("#pn"), pd = el.querySelector("#pd"), pt = el.querySelector("#pt"), sv = el.querySelector("#sv");
-    const chk = () => sv.disabled = !(pn.value.trim() && pd.value); pn.oninput = chk; pd.oninput = chk;
-    placeSearch(el, pl => { place = pl; el.querySelector("#pk").textContent = "Selected: " + pl.name; });
+    const bk = el.querySelector("#bk"); if (bk) bk.onclick = () => go("match", ex.id);
+    const pn = el.querySelector("#pn"), pd = el.querySelector("#pd"), pt = el.querySelector("#pt"), sv = el.querySelector("#sv"), pk = el.querySelector("#pk");
+    const showPlace = () => { pk.innerHTML = place ? `Selected: ${esc(place.name)} <button class="link" id="pc" style="padding:0 0 0 8px">Clear</button>` : ""; const pc = el.querySelector("#pc"); if (pc) pc.onclick = () => { place = null; showPlace(); }; };
+    showPlace();
+    const chk = () => sv.disabled = !(pn.value.trim() && pd.value); pn.oninput = chk; pd.oninput = chk; chk();
+    placeSearch(el, pl => { place = pl; showPlace(); });
     el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { type = type === +b.dataset.t ? null : +b.dataset.t; el.querySelectorAll("[data-t]").forEach(x => x.classList.toggle("on", +x.dataset.t === type)); });
-    sv.onclick = () => { const id = Date.now(); S.people.push({ id, name: pn.value.trim(), date: pd.value, time: pt.value || "", place, type }); save(); go("match", id); };
+    el.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { inst = inst === b.dataset.i ? null : b.dataset.i; el.querySelectorAll("[data-i]").forEach(x => x.classList.toggle("on", x.dataset.i === inst)); });
+    sv.onclick = () => {
+      const data = { name: pn.value.trim(), date: pd.value, time: pt.value || "", place, type, inst };
+      if (ex) { Object.assign(ex, data); save(); return go("match", ex.id); }
+      const id = Date.now(); S.people.push(Object.assign({ id }, data)); save(); go("match", id);
+    };
   }
   function match(el, id) {
     if (!isMember()) return person(el);
@@ -553,13 +564,16 @@
     } else body += `<div class="card"><p>Add your own birth details to compare charts.</p></div>`;
     if (ti && pp.type) {
       const tc = E.types[pp.type].center;
-      body += `<div class="card"><span class="eyebrow">Enneagram · ${ti.t} &amp; ${pp.type}</span><h3>${esc(ti.T.name)} and ${esc(E.types[pp.type].name)}</h3><p style="margin:6px 0 0">${esc(C.centerPairs[centerKey(ti.T.center, tc)])}</p><p class="muted" style="margin:8px 0 0">${esc(pp.name)}'s core motivation: ${esc(E.types[pp.type].motive)}</p></div>`;
-    } else if (!pp.type) body += `<div class="card"><p class="muted" style="margin:0">Add ${esc(pp.name)}'s Enneagram type to see how your types work together.</p></div>`;
-    el.innerHTML = `${top("profile")}<span class="eyebrow">Friends and compatibility</span><h2>You &amp; ${esc(pp.name)}</h2>
+      const psub = pp.inst ? E.subtypes[pp.inst.toLowerCase() + "-" + pp.type] : null;
+      body += `<div class="card"><span class="eyebrow">Enneagram · ${ti.t} &amp; ${pp.type}${pp.inst ? " " + pp.inst : ""}</span><h3>${esc(ti.T.name)} and ${esc(E.types[pp.type].name)}</h3><p style="margin:6px 0 0">${esc(C.centerPairs[centerKey(ti.T.center, tc)])}</p><p class="muted" style="margin:8px 0 0">${esc(pp.name)}'s core motivation: ${esc(E.types[pp.type].motive)}</p>${psub ? `<p class="muted" style="margin:8px 0 0">${esc(pp.name)}'s subtype, ${esc(psub.title)}: ${esc(psub.text)}</p>` : ""}</div>`;
+    } else if (!pp.type) body += `<div class="card"><p class="muted" style="margin:0 0 10px">Add ${esc(pp.name)}'s Enneagram type to see how your types work together.</p><button class="link" data-ed style="padding:0">Add their type</button></div>`;
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Friends and compatibility</span><div class="row" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2>You &amp; ${esc(pp.name)}</h2><button class="link" data-ed style="padding:0">Edit</button></div>
       ${them ? `<div class="big3"><div><small>Sun</small><b>${them.sun.sign}</b></div><div><small>Moon</small><b>${them.moon.sign}</b></div><div><small>Rising</small><b>${them.rising ? them.rising.sign : "?"}</b></div></div>` : ""}
       <div style="margin-top:14px">${body}</div>
+      <div class="stack" style="margin-top:6px"><button class="btn ghost block" data-ed>Edit ${esc(pp.name)}'s details</button></div>
       <button class="link danger" id="rm">Remove ${esc(pp.name)}</button>`;
     wire(el);
+    el.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => go("person", id));
     el.querySelector("#rm").onclick = () => { const b = el.querySelector("#rm"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; } S.people = S.people.filter(x => x.id !== id); save(); go("profile"); };
   }
   function chartView(el) { astro(el, "chart"); }
