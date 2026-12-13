@@ -266,3 +266,14 @@ details.rk.sub summary { grid-template-columns: 26px 1fr 30px; }
 .brow .bl em { font-style: normal; color: var(--g2); font-family: var(--sans); font-size: .82rem; }
 .brow.me .bl span { color: var(--teal); font-weight: 500; }
 .brow small { display: block; color: var(--g3); font-size: .78rem; margin-top: 5px; }
+
+/* Chart portrait, collapsible aspects, week overview */
+.card .lead { font-family: var(--serif); font-size: 1.35rem; line-height: 1.3; margin: 2px 0 10px; color: #fff; }
+.card.portrait p, .card.glow p { line-height: 1.55; }
+.card.portrait p:last-child, .card.glow p:last-child { margin-bottom: 0; }
+details.card.aspects summary { list-style: none; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+details.card.aspects summary::-webkit-details-marker { display: none; }
+details.card.aspects[open] summary { margin-bottom: 6px; }
+details.card.aspects[open] summary .link { visibility: visible; font-size: 0; }
+details.card.aspects[open] summary .link::after { content: "Hide"; font-size: .9rem; }
+.kdays .kv:first-of-type { border-top: 0; }

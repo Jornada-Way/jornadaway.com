@@ -288,14 +288,14 @@
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">How are you feeling?</span>${todayC ? `<button class="link" data-go="checkin" style="padding:0">${C.moods[todayC.mood - 1].label} · edit</button>` : `<button class="link" data-go="checkin" style="padding:0">History</button>`}</div>
         ${todayC ? `<p style="margin:10px 0 0">${esc(C.moods[todayC.mood - 1].note)}</p>` : `<div class="moods">${C.moods.map(m => `<button class="mood" data-m="${m.id}"><i></i>${m.label}</button>`).join("")}</div>`}
         ${week()}<p class="muted" style="margin:8px 0 0">Your last 7 days</p></div>
-      <div class="card glow"><div class="row"><span class="eyebrow" style="margin:0">Ask Jornada</span><button class="link" data-go="ask" style="padding:0">Ask</button></div><p class="muted" style="margin:6px 0 0">Ask a question and get guidance from your type and chart.</p></div>
-      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Today's card</span><button class="link" data-go="tarot">${S.tarot[dayKey()] != null ? "Open" : "Draw"}</button></div>${S.tarot[dayKey()] != null ? `<h3 style="margin-top:6px">${esc(C.tarot[S.tarot[dayKey()]].name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.tarot[S.tarot[dayKey()]].key)}</p>` : `<p class="muted" style="margin:6px 0 0">Pull a card for reflection.</p>`}</div>
       ${weekAhead()}
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Today's card</span><button class="link" data-go="tarot">${S.tarot[dayKey()] != null ? "Open" : "Draw"}</button></div>${S.tarot[dayKey()] != null ? `<h3 style="margin-top:6px">${esc(C.tarot[S.tarot[dayKey()]].name)}</h3><p class="muted" style="margin:4px 0 0">${esc(C.tarot[S.tarot[dayKey()]].key)}</p>` : `<p class="muted" style="margin:6px 0 0">Pull a card for reflection.</p>`}</div>
       ${ti ? `<div class="card"><div class="row"><span class="eyebrow" style="margin:0">Enneagram snapshot</span><button class="link" data-go="ennea" style="padding:0">Go deeper</button></div><div class="ring"><div class="typebadge">${ti.t}</div><div><h3>${esc(ti.T.name)}</h3><div class="muted">${ti.sub ? esc(ti.sub.title) + " · " : ""}Focus: ${esc(ti.lib.focus)}</div></div></div></div>`
         : `<div class="card"><span class="eyebrow">Enneagram</span><p>Discover your type to unlock personalized daily guidance.</p><button class="btn" data-go="enneaChoice">${S.ennea.answers.some(a => a != null) ? "Continue the test" : "Find your type"}</button></div>`}
       ${ch ? `<div class="card"><div class="row"><span class="eyebrow" style="margin:0">Astrology snapshot</span><button class="link" data-go="astro">Full chart</button></div>
         <div class="big3"><div><small>Sun</small><b>${ch.sun.sign}</b><em>${ch.sun.degree}°</em></div><div><small>Moon</small><b>${ch.moon.sign}</b><em>${ch.moon.degree}°</em></div><div><small>Rising</small><b>${ch.rising ? ch.rising.sign : "?"}</b><em>${ch.rising ? ch.rising.degree + "°" : "needs time"}</em></div></div></div>`
         : `<div class="card"><span class="eyebrow">Astrology</span><p>Add your birth details to see your Sun, Moon and Rising.</p><button class="btn" id="addb">Add birth details</button></div>`}
+      <div class="card glow"><div class="row"><span class="eyebrow" style="margin:0">Ask Jornada</span><button class="link" data-go="ask" style="padding:0">Ask</button></div><p class="muted" style="margin:6px 0 0">Ask a question and get guidance from your type and chart.</p></div>
 `;
     wire(el);
     el.querySelectorAll(".mood").forEach(b => b.onclick = () => go("checkin", +b.dataset.m));
@@ -725,9 +725,72 @@
     } else if (tab === "chart") el.innerHTML = head + (isMember() ? astroChart(d) : astroChartBasic(d));
     else if (!isMember()) el.innerHTML = head + locked(tab === "transits" ? "Your transits" : tab === "tips" ? "Tips for the sky right now" : "Ask about your transits", tab === "transits" ? "See how today's planets touch your chart, with archetypes to watch for in dreams, at work and in your relationships." : tab === "tips" ? "Practical guidance drawn from your personal transits and the collective sky, updated daily." : "Ask questions about your transits and get answers drawn from your full chart.");
     else if (tab === "transits") el.innerHTML = head + astroTransits(d);
-    else if (tab === "tips") el.innerHTML = head + `<span class="eyebrow">Tips for now</span><h2>Working with the sky</h2><p class="muted">Drawn from your personal transits and the collective sky today.</p>${tipsList(d).map(t => `<div class="card tipcard"><span class="eyebrow">${esc(t.h)}</span><p style="margin:0">${esc(t.b)}</p></div>`).join("")}<button class="link" data-res>Resources for going deeper</button>`;
+    else if (tab === "tips") el.innerHTML = head + `<span class="eyebrow">Tips for now</span><h2>Working with the sky</h2><p class="muted">Drawn from your personal transits and the collective sky.</p>${weekOverview(d)}<h3 class="sec">Tips for today</h3>${tipsList(d).map(t => `<div class="card tipcard"><span class="eyebrow">${esc(t.h)}</span><p style="margin:0">${esc(t.b)}</p></div>`).join("")}<button class="link" data-res>Resources for going deeper</button>`;
     else return astroAsk(el, head, d);
     wire(el); astroWire(el);
+  }
+
+  // ---------- chart portrait (overall read before the details) ----------
+  const EL_TEXT = {
+    Fire: { many: "Fire runs strong in your chart. You come alive through action, inspiration and play, and you tend to light the room before you have finished thinking it through.", few: "Fire is quiet in your chart. Motivation may come from steadiness or meaning more than excitement, and you may need to choose courage deliberately rather than wait to feel it." },
+    Earth: { many: "Earth is strong in your chart. You trust what is real and tested, you build slowly and well, and your body and your senses are good guides.", few: "Earth is light in your chart. Ideas and feelings may come easier than routines, money and the body, so simple daily structure is unusually healing for you." },
+    Air: { many: "Air leads your chart. You live through ideas, words and people, you see patterns quickly, and you need conversation the way some people need food.", few: "Air is light in your chart. You may know things in your gut before you can explain them, and stepping back to name what you feel can bring real relief." },
+    Water: { many: "Water fills your chart. You feel deeply, read the room without trying and carry other people's moods, so protecting your energy matters.", few: "Water is light in your chart. You may meet life with logic or action first, and feelings can arrive later and all at once. Slowing down lets them in." }
+  };
+  const MODE_TEXT = {
+    Cardinal: "Most of your planets are in cardinal signs, the initiators. You are at your best starting things, setting direction and getting a group moving.",
+    Fixed: "Most of your planets are in fixed signs, the sustainers. You are loyal, determined and hard to move once you commit, which is both your strength and your growing edge.",
+    Mutable: "Most of your planets are in mutable signs, the adapters. You are flexible, curious and quick to adjust, and you do your best work when life keeps changing."
+  };
+  const RULER = { Aries: "Mars", Taurus: "Venus", Gemini: "Mercury", Cancer: "Moon", Leo: "Sun", Virgo: "Mercury", Libra: "Venus", Scorpio: "Mars", Sagittarius: "Jupiter", Capricorn: "Saturn", Aquarius: "Saturn", Pisces: "Jupiter" };
+  const ord = n => n + (["st", "nd", "rd"][((n + 90) % 100 - 10) % 10 - 1] || "th");
+  function chartPortrait(ch) {
+    const sn = x => C.signs[x.sign], and = t => t.replace(/, ([^,]*)$/, " and $1");
+    const W = { Sun: 2, Moon: 2, Mercury: 1, Venus: 1, Mars: 1, Jupiter: 0.5, Saturn: 0.5 };
+    const el = { Fire: 0, Earth: 0, Air: 0, Water: 0 }, mo = { Cardinal: 0, Fixed: 0, Mutable: 0 };
+    Object.entries(W).forEach(([k, w]) => { const z = C.signs[ch.planets[k].sign]; el[z.element] += w; mo[z.mode] += w; });
+    if (ch.rising) { el[sn(ch.rising).element] += 2; mo[sn(ch.rising).mode] += 2; }
+    const elS = Object.entries(el).sort((a, b) => b[1] - a[1]), moS = Object.entries(mo).sort((a, b) => b[1] - a[1]);
+    const parts = [];
+    parts.push(`<p class="lead">${esc(ch.sun.sign)} Sun, ${esc(ch.moon.sign)} Moon${ch.rising ? `, ${esc(ch.rising.sign)} Rising` : ""}.</p>`);
+    parts.push(`<p>Your Sun puts ${esc(and(sn(ch.sun).key))} at the center of who you are. Your Moon says you feel most at home with ${esc(and(sn(ch.moon).key))}${ch.rising ? `, and your Rising means people first meet you through ${esc(and(sn(ch.rising).key))}` : ""}. ${ch.sun.sign === ch.moon.sign ? "With the Sun and Moon in the same sign, what you want and what you need usually point the same way." : sn(ch.sun).element === sn(ch.moon).element ? "Your Sun and Moon share an element, so your will and your feelings tend to cooperate." : `Your Sun is ${sn(ch.sun).element.toLowerCase()} and your Moon is ${sn(ch.moon).element.toLowerCase()}, so part of your journey is letting what you want and what you need both have a voice.`}</p>`);
+    parts.push(`<p>${esc(EL_TEXT[elS[0][0]].many)}${elS[3][1] <= 1 ? " " + esc(EL_TEXT[elS[3][0]].few) : ""}</p>`);
+    if (moS[0][1] > moS[1][1] + 1) parts.push(`<p>${esc(MODE_TEXT[moS[0][0]])}</p>`);
+    const bySign = {};
+    ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"].forEach(k => (bySign[ch.planets[k].sign] = bySign[ch.planets[k].sign] || []).push(k));
+    const st = Object.entries(bySign).filter(([, ks]) => ks.length >= 3 && ks.some(k => W[k] >= 1)).sort((a, b) => b[1].length - a[1].length)[0];
+    if (st) { const h = ch.planets[st[1][0]].house; parts.push(`<p>You have a cluster of planets in ${esc(st[0])} (${st[1].join(", ")})${h ? ` in your ${ord(h)} house of ${esc(HOUSES[h - 1].toLowerCase())}` : ""}. Themes of ${esc(and(C.signs[st[0]].key))} are a center of gravity in your life.</p>`); }
+    if (ch.rising) {
+      const hs = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"].map(k => ch.planets[k].house).filter(Boolean);
+      const above = hs.filter(h => h >= 7).length, east = hs.filter(h => h >= 10 || h <= 3).length;
+      const hemi = [];
+      if (above >= 5) hemi.push("Most of your personal planets sit above the horizon, so your growth tends to happen in public: through work, relationships and the wider world.");
+      else if (above <= 2) hemi.push("Most of your personal planets sit below the horizon, so much of your growth happens privately: in your inner life, your home and your close circle.");
+      if (east >= 5) hemi.push("Your chart leans east, toward self-direction. You shape your own path and do best with room to choose.");
+      else if (east <= 2) hemi.push("Your chart leans west, toward other people. You grow through partnership, and the right people bring out your gifts.");
+      if (hemi.length) parts.push(`<p>${esc(hemi.join(" "))}</p>`);
+      const r = RULER[ch.rising.sign], rp = r === "Sun" ? ch.sun : r === "Moon" ? ch.moon : ch.planets[r];
+      if (rp) parts.push(`<p>Your chart ruler is ${esc(r)}, the ruler of your ${esc(ch.rising.sign)} Rising. It sits in ${esc(rp.sign)}${rp.house ? ` in your ${ord(rp.house)} house of ${esc(HOUSES[rp.house - 1].toLowerCase())}` : ""}, so that part of life tends to steer the whole story.</p>`);
+    }
+    return `<div class="card portrait"><span class="eyebrow">Who you are, at a glance</span>${parts.join("")}</div>`;
+  }
+  function weekOverview(d) {
+    const now = new Date(), days = [];
+    for (let k = 0; k < 7; k++) { const x = new Date(now); x.setDate(x.getDate() + k); days.push(Astro.today(S.system, x)); }
+    const moonSigns = [...new Set(days.map(x => x.moon.sign))];
+    const phases = [...new Set(days.map(x => x.phase))];
+    const end = new Date(now); end.setDate(end.getDate() + 7);
+    const wk = d.up.filter(u => u.date <= end);
+    const mine = wk.filter(u => u.kind === "personal"), hardN = wk.filter(u => u.aspect.family === "hard").length, softN = wk.filter(u => u.aspect.family === "soft").length;
+    const top = d.tr.list[0];
+    const tone = !wk.length ? "a quieter week in the sky, good for steady work and integrating what has already shifted" : hardN > softN * 1.4 ? "a week with some friction in it, better for honest effort than for forcing outcomes" : softN > hardN * 1.4 ? "a flowing week with doors that open easily, so say yes to the good invitations" : "a mixed week, with openings and pressure points in about equal measure";
+    const bits = [`<p class="lead">This is ${tone}.</p>`];
+    if (top) { const P = AX.planets[top.transit] || {}; bits.push(`<p>Your biggest theme is ${esc(tdesc(top))}. ${esc((top.family === "soft" ? P.tipSoft : P.tipHard) || "")}</p>`); }
+    bits.push(`<p>The Moon moves through ${moonSigns.join(", ").replace(/, ([^,]*)$/, " and $1")} this week${phases.some(x => /Full|New/.test(x)) ? `, with a ${phases.find(x => /Full|New/.test(x))} along the way. ${esc(C.phases[phases.find(x => /Full|New/.test(x))])}` : "."}</p>`);
+    if (d.col.retro.length) bits.push(`<p>${d.col.retro.join(" and ")} ${d.col.retro.length > 1 ? "are" : "is"} retrograde, so leave room for review and revisiting before you push ahead.</p>`);
+    const key = (mine.length ? mine : wk).slice(0, 3);
+    if (key.length) bits.push(`<div class="kdays"><span class="eyebrow" style="margin-top:6px">Days to watch</span>${key.map(u => `<div class="kv"><span>${u.date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span><span>${g(u.a)} ${esc(u.a)} <i style="color:${ASP_COL[u.aspect.family]}">${u.aspect.key}</i> ${u.kind === "personal" ? "your " : ""}${esc(u.b)}</span></div>`).join("")}</div>`);
+    return `<div class="card glow"><span class="eyebrow">Your week, in one view</span>${bits.join("")}</div>`;
   }
   function astroWire(el) {
     el.querySelectorAll("[data-tab2]").forEach(b => b.onclick = () => go("astro", b.dataset.tab2));
@@ -740,6 +803,7 @@
     const pl = (label, x, kind) => `<div class="place"><span class="eyebrow">${label}</span><h3>${x.sign}<span>${x.degree}° · ${C.signs[x.sign].element} · ${C.signs[x.sign].mode}</span></h3><p style="margin:6px 0 0">${esc(C.signs[x.sign][kind])}</p><p class="muted" style="margin:6px 0 0">Themes: ${esc(C.signs[x.sign].key)}</p></div>`;
     return `<span class="eyebrow">Your birth chart</span><h2>${esc(p.name || "Your")}${p.name ? "'s" : ""} Big Three</h2>
       <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? "" : " · " + esc(p.time)}</p>
+      ${chartPortrait(ch)}
       <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : `<div class="place"><span class="eyebrow">Rising</span><p>Add your birth time to calculate your Rising sign and houses.</p></div>`}</div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
       ${locked("Your full chart wheel", "See every planet, your aspects and the archetypes behind them, drawn as a full birth chart wheel.")}
@@ -755,10 +819,11 @@
       <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? " · time unknown" : " · " + esc(p.time)}</p>
       <div class="card wheelcard">${wheelSVG(ch)}<div class="legend"><span><i style="background:${ASP_COL.soft}"></i>flowing</span><span><i style="background:${ASP_COL.hard}"></i>tension</span><span><i style="background:${ASP_COL.conj}"></i>angles</span></div></div>
       ${ch.rising ? "" : `<p class="fine">Without a birth time the wheel starts at 0° Aries and has no houses, Ascendant or Midheaven. <button class="link" id="addb2" style="padding:0">Add your birth time</button></p>`}
-      <div class="card"><span class="eyebrow">Placements</span><table class="pt"><thead><tr><th></th><th>Planet</th><th>Sign</th><th>Degree</th><th>House</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${chartPortrait(ch)}
       <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : ""}</div>
-      <div class="card"><span class="eyebrow">Major aspects</span>${asp.map(a => { const pr = pairOf(a.a, a.b); return `<div class="kv2"><b>${g(a.a)} ${esc(a.a)} <i style="color:${ASP_COL[a.family]}">${esc(AX.aspects[a.key].name)}</i> ${g(a.b)} ${esc(a.b)}</b><span>${pr ? esc(pr[0]) : esc(AX.aspects[a.key].text)}</span></div>`; }).join("")}</div>
+      <div class="card"><span class="eyebrow">Placements</span><table class="pt"><thead><tr><th></th><th>Planet</th><th>Sign</th><th>Degree</th><th>House</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
+      <details class="card aspects"><summary><span class="eyebrow" style="margin:0">Major aspects</span><span class="link" style="padding:0">Show ${asp.length}</span></summary>${asp.map(a => { const pr = pairOf(a.a, a.b); return `<div class="kv2"><b>${g(a.a)} ${esc(a.a)} <i style="color:${ASP_COL[a.family]}">${esc(AX.aspects[a.key].name)}</i> ${g(a.b)} ${esc(a.b)}</b><span>${pr ? esc(pr[0]) : esc(AX.aspects[a.key].text)}</span></div>`; }).join("")}</details>
       <p class="fine">${S.system === "vedic" ? "Vedic (sidereal) positions use the Lahiri ayanamsa. Rahu and Ketu are the mean lunar nodes." : "Western (tropical) zodiac, Whole Sign houses, mean lunar node."}</p>`;
   }
   function astroTransits(d) {
