@@ -292,3 +292,12 @@ if (c.style.marginTop) b.style.marginTop = c.style.marginTop;
 c.after(b);
 });
 })();
+
+// Rewardful partner tracking (public key; safe to publish). Records visits from partner links like ?via=CODE.
+(function (w, r) { w._rwq = r; w[r] = w[r] || function () { (w[r].q = w[r].q || []).push(arguments); }; })(window, "rewardful");
+(function () {
+  if (document.querySelector("script[data-rewardful]")) return;
+  var s = document.createElement("script");
+  s.async = true; s.src = "https://r.wdfl.co/rw.js"; s.setAttribute("data-rewardful", "8d872a");
+  document.head.appendChild(s);
+})();
