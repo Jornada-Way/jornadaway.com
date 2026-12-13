@@ -718,7 +718,7 @@
     tab = tab || astro.cur || "chart"; astro.cur = tab;
     const d = astroData();
     const head = `<div class="top"><a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a>${sysToggleHTML()}</div>
-      <div class="seg">${[["chart", "Chart"], ["transits", "Transits"], ["tips", "Tips"], ["ask", "Ask"]].map(([k, l]) => `<button data-tab2="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+      <div class="seg">${[["chart", "Chart"], ["tips", "Tips"], ["transits", "Transits"], ["ask", "Ask"]].map(([k, l]) => `<button data-tab2="${k}" class="${tab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
     if (!d) {
       el.innerHTML = head + `<span class="eyebrow">Astrology</span><h2>Add your birth details</h2><p>Your full chart and transits come from your birth date, time and place.</p><button class="btn" id="addb">Add birth details</button>`;
       el.querySelector("#addb").onclick = () => go("birth", true);
