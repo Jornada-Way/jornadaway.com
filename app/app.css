@@ -286,3 +286,10 @@ details.card.aspects[open] summary .link::after { content: "Hide"; font-size: .9
 .tipitem:first-of-type { margin-top: 8px; }
 .tipitem .eyebrow { margin-bottom: 8px; }
 .tipitem p { margin: 0 0 12px; line-height: 1.55; }
+
+/* Friends and share cards */
+.pill.sm { font-size: .64rem; padding: 2px 8px; margin-left: 6px; vertical-align: 1px; }
+.linkbox { background: rgba(0,0,0,.25); border: 1px solid rgba(159,220,207,.25); border-radius: 12px; padding: 12px 14px; font-family: var(--sans); font-size: .82rem; word-break: break-all; color: var(--teal-soft); }
+.invitecard { margin-bottom: 22px; text-align: left; }
+.cardprev { border-radius: 18px; overflow: hidden; background: rgba(255,255,255,.04); min-height: 200px; display: grid; place-items: center; }
+.cardprev img { width: 100%; display: block; }

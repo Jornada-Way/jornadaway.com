@@ -67,11 +67,11 @@
 
   // ---------- routing ----------
   function go(name, arg) {
-    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer, astro, resources, ennea, scores, enneaImport, design, auth, newpass, plan, admin };
+    const screens = { welcome, name: stepName, birth: stepBirth, interests: stepInterests, enneaChoice, known, test, result, today, checkin, reward, chartView, profile, tarot, journal, compose, person, match, ask, answer, astro, resources, ennea, scores, enneaImport, invite, share, design, auth, newpass, plan, admin };
     view.scrollTop = 0; window.scrollTo(0, 0);
-    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer", "astro", "resources", "ennea", "scores", "enneaImport", "design", "result", "plan", "admin"].includes(name);
+    const main = ["today", "checkin", "chartView", "profile", "reward", "tarot", "journal", "compose", "person", "match", "ask", "answer", "astro", "resources", "ennea", "scores", "enneaImport", "invite", "share", "design", "result", "plan", "admin"].includes(name);
     tabs.hidden = !main;
-    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "astro", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal", resources: "profile", tarot: "today", result: "ennea", scores: "ennea", enneaImport: "ennea", plan: "profile", admin: "profile" }[name] || name)));
+    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.tab === ({ chartView: "astro", person: "profile", match: "profile", reward: "today", checkin: "today", answer: "ask", compose: "journal", resources: "profile", tarot: "today", result: "ennea", scores: "ennea", enneaImport: "ennea", invite: "profile", plan: "profile", admin: "profile" }[name] || name)));
     view.innerHTML = "";
     const el = document.createElement("div"); el.className = "fade"; view.appendChild(el);
     screens[name](el, arg);
@@ -81,7 +81,7 @@
     go(b.dataset.tab);
   });
   const top = (back) => `<div class="top">${back ? `<button class="link" data-back="${back}">Back</button>` : `<a class="logolink" href="../" target="_blank" rel="noopener" title="Visit jornadaway.com"><img class="logo" src="../assets/img/logo-white.svg" alt="Jornada"></a>`}<span></span></div>`;
-  function wire(el) { el.querySelectorAll("[data-back]").forEach(b => b.onclick = () => go(b.dataset.back)); el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); }
+  function wire(el) { el.querySelectorAll("[data-back]").forEach(b => b.onclick = () => go(b.dataset.back)); el.querySelectorAll("[data-go]").forEach(b => b.onclick = () => go(b.dataset.go)); el.querySelectorAll("[data-share]").forEach(b => b.onclick = () => go("share", b.dataset.share)); }
   const progress = (n, of) => `<div class="steps">Step ${n} of ${of}</div><div class="progress"><i style="width:${(n / of) * 100}%"></i></div>`;
 
   function placeSearch(el, onPick) {
@@ -283,7 +283,7 @@
       <div class="hello"><div class="date">${now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div><h1>${greet}${p.name ? ", " + esc(p.name) : ""}</h1></div>
       <div class="card glow" style="margin-top:18px"><div class="moonrow">${moonSVG(td.phaseAngle)}<div><span class="eyebrow">${esc(td.phase)} in ${esc(td.moon.sign)}</span><p style="margin:0">${esc(C.moonThemes[td.moon.sign])}</p></div></div>
         <p class="muted" style="margin:12px 0 0">${esc(C.phases[td.phase])}</p></div>
-      ${combined ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Your reflection today</span><p>${esc(combined)}</p>${tip ? `<p style="margin:0"><b>Try this:</b> ${esc(tip)}</p>` : ""}</div>`
+      ${combined ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Your reflection today</span><p>${esc(combined)}</p>${tip ? `<p style="margin:0"><b>Try this:</b> ${esc(tip)}</p>` : ""}<button class="link" data-share="today" style="color:var(--blue);padding:12px 0 0">Share today's card</button></div>`
         : tip ? `<div class="card light"><span class="eyebrow" style="color:var(--blue)">Today's practice</span><p style="margin:0">${esc(tip)}</p></div>` : ""}
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">How are you feeling?</span>${todayC ? `<button class="link" data-go="checkin" style="padding:0">${C.moods[todayC.mood - 1].label} · edit</button>` : `<button class="link" data-go="checkin" style="padding:0">History</button>`}</div>
         ${todayC ? `<p style="margin:10px 0 0">${esc(C.moods[todayC.mood - 1].note)}</p>` : `<div class="moods">${C.moods.map(m => `<button class="mood" data-m="${m.id}"><i></i>${m.label}</button>`).join("")}</div>`}
@@ -548,7 +548,7 @@
   }
   function match(el, id) {
     if (!isMember()) return person(el);
-    const pp = S.people.find(x => x.id === id); if (!pp) return go("profile");
+    const pp = findPerson(id); if (!pp) return go("profile");
     const me = chart(), them = personChart(pp), ti = typeInfo();
     const line = (label, a, b) => { const ea = C.signs[a.sign].element, eb = C.signs[b.sign].element; return `<div class="place"><span class="eyebrow">${label}</span><h3>${a.sign} &amp; ${b.sign}<span>${ea} · ${eb}</span></h3><p style="margin:6px 0 0">${esc(C.elementPairs[pairKey(ea, eb)])}</p></div>`; };
     const ov = friendOverview(pp, me, them, ti);
@@ -561,20 +561,24 @@
         <div class="card"><span class="eyebrow">Side by side</span><table class="pt"><thead><tr><th></th><th></th><th>You</th><th>${esc(pp.name)}</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="card"><span class="eyebrow">Strongest connections</span>${syn.map(x => { const pr = pairOf(x.a, x.b); return `<div class="kv2"><b>Your ${g(x.a)} ${esc(x.a)} <i style="color:${ASP_COL[x.family]}">${esc(AX.aspects[x.key].name)}</i> their ${g(x.b)} ${esc(x.b)}</b><span>${pr ? esc(pr[0]) : esc(AX.aspects[x.key].text)}</span></div>`; }).join("") || `<p class="muted">No tight contacts.</p>`}</div>
         <div class="card">${line("Sun to Sun · core selves", me.sun, them.sun)}${line("Moon to Moon · emotional needs", me.moon, them.moon)}${line("Your Moon to their Sun", me.moon, them.sun)}${me.rising && them.rising ? line("Rising to Rising · first impressions", me.rising, them.rising) : ""}</div>`;
-    } else body += `<div class="card"><p>Add your own birth details to compare charts.</p></div>`;
+    } else body += `<div class="card"><p style="margin:0">${!me ? "Add your own birth details to compare charts." : `${esc(pp.name)} hasn't added their birth details yet.`}</p></div>`;
     if (ti && pp.type) {
       const tc = E.types[pp.type].center;
       const psub = pp.inst ? E.subtypes[pp.inst.toLowerCase() + "-" + pp.type] : null;
       body += `<div class="card"><span class="eyebrow">Enneagram · ${ti.t} &amp; ${pp.type}${pp.inst ? " " + pp.inst : ""}</span><h3>${esc(ti.T.name)} and ${esc(E.types[pp.type].name)}</h3><p style="margin:6px 0 0">${esc(C.centerPairs[centerKey(ti.T.center, tc)])}</p><p class="muted" style="margin:8px 0 0">${esc(pp.name)}'s core motivation: ${esc(E.types[pp.type].motive)}</p>${psub ? `<p class="muted" style="margin:8px 0 0">${esc(pp.name)}'s subtype, ${esc(psub.title)}: ${esc(psub.text)}</p>` : ""}</div>`;
-    } else if (!pp.type) body += `<div class="card"><p class="muted" style="margin:0 0 10px">Add ${esc(pp.name)}'s Enneagram type to see how your types work together.</p><button class="link" data-ed style="padding:0">Add their type</button></div>`;
-    el.innerHTML = `${top("profile")}<span class="eyebrow">Friends and compatibility</span><div class="row" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2>You &amp; ${esc(pp.name)}</h2><button class="link" data-ed style="padding:0">Edit</button></div>
+    } else if (!pp.type) body += pp.linked ? `<div class="card"><p class="muted" style="margin:0">${esc(pp.name)} hasn't added an Enneagram type yet. Once they do, you'll see how your types work together.</p></div>` : `<div class="card"><p class="muted" style="margin:0 0 10px">Add ${esc(pp.name)}'s Enneagram type to see how your types work together.</p><button class="link" data-ed style="padding:0">Add their type</button></div>`;
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Friends and compatibility</span><div class="row" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2>You &amp; ${esc(pp.name)}</h2>${pp.linked ? `<span class="pill">Connected</span>` : `<button class="link" data-ed style="padding:0">Edit</button>`}</div>
       ${them ? `<div class="big3"><div><small>Sun</small><b>${them.sun.sign}</b></div><div><small>Moon</small><b>${them.moon.sign}</b></div><div><small>Rising</small><b>${them.rising ? them.rising.sign : "?"}</b></div></div>` : ""}
       <div style="margin-top:14px">${body}</div>
-      <div class="stack" style="margin-top:6px"><button class="btn ghost block" data-ed>Edit ${esc(pp.name)}'s details</button></div>
-      <button class="link danger" id="rm">Remove ${esc(pp.name)}</button>`;
+      ${pp.linked ? `<p class="muted" style="font-size:.85rem">${esc(pp.name)} keeps their own details up to date, so this updates when they change their chart or type.</p>` : `<div class="stack" style="margin-top:6px"><button class="btn ghost block" data-ed>Edit ${esc(pp.name)}'s details</button></div>`}
+      <button class="link danger" id="rm">${pp.linked ? "Disconnect from" : "Remove"} ${esc(pp.name)}</button>`;
     wire(el);
     el.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => go("person", id));
-    el.querySelector("#rm").onclick = () => { const b = el.querySelector("#rm"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Tap to confirm"; return; } S.people = S.people.filter(x => x.id !== id); save(); go("profile"); };
+    el.querySelector("#rm").onclick = async () => {
+      const b = el.querySelector("#rm"); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = pp.linked ? "Tap to confirm. You'll stop seeing each other's details." : "Tap to confirm"; return; }
+      if (pp.linked) { await SB.rpc("remove_connection", { p_friend: pp.uid }); await loadFriends(); return go("profile"); }
+      S.people = S.people.filter(x => x.id !== id); save(); go("profile");
+    };
   }
   function chartView(el) { astro(el, "chart"); }
 
@@ -812,7 +816,7 @@
     return `<span class="eyebrow">Your birth chart</span><h2>${esc(p.name || "Your")}${p.name ? "'s" : ""} Big Three</h2>
       <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? "" : " · " + esc(p.time)}</p>
       ${chartPortrait(ch)}
-      <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : `<div class="place"><span class="eyebrow">Rising</span><p>Add your birth time to calculate your Rising sign and houses.</p></div>`}</div>
+      <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : `<div class="place"><span class="eyebrow">Rising</span><p>Add your birth time to calculate your Rising sign and houses.</p></div>`}<button class="link" data-share="big3" style="padding:12px 0 0">Share my Big Three</button></div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
       ${locked("Your full chart wheel", "See every planet, your aspects and the archetypes behind them, drawn as a full birth chart wheel.")}
       <p class="fine">${S.system === "vedic" ? "Vedic (sidereal) positions use the Lahiri ayanamsa." : "Western (tropical) zodiac with Whole Sign houses."}</p>`;
@@ -828,7 +832,7 @@
       <div class="card wheelcard">${wheelSVG(ch)}<div class="legend"><span><i style="background:${ASP_COL.soft}"></i>flowing</span><span><i style="background:${ASP_COL.hard}"></i>tension</span><span><i style="background:${ASP_COL.conj}"></i>angles</span></div></div>
       ${ch.rising ? "" : `<p class="fine">Without a birth time the wheel starts at 0° Aries and has no houses, Ascendant or Midheaven. <button class="link" id="addb2" style="padding:0">Add your birth time</button></p>`}
       ${chartPortrait(ch)}
-      <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : ""}</div>
+      <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : ""}<button class="link" data-share="big3" style="padding:12px 0 0">Share my Big Three</button></div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
       <details class="card aspects"><summary><span class="eyebrow" style="margin:0">Placements</span><span class="link" style="padding:0">Show all</span></summary><table class="pt"><thead><tr><th></th><th>Planet</th><th>Sign</th><th>Degree</th><th>House</th></tr></thead><tbody>${rows}</tbody></table></details>
       <details class="card aspects"><summary><span class="eyebrow" style="margin:0">Major aspects</span><span class="link" style="padding:0">Show ${asp.length}</span></summary>${asp.map(a => { const pr = pairOf(a.a, a.b); return `<div class="kv2"><b>${g(a.a)} ${esc(a.a)} <i style="color:${ASP_COL[a.family]}">${esc(AX.aspects[a.key].name)}</i> ${g(a.b)} ${esc(a.b)}</b><span>${pr ? esc(pr[0]) : esc(AX.aspects[a.key].text)}</span></div>`; }).join("")}</details>
@@ -958,6 +962,7 @@
       <h3 class="sec">Go deeper</h3>
       <div class="card">
         ${sc ? `<button class="deeper" data-go="scores"><b>Your full results</b><span>Your ranking, wing, instincts and subtypes</span></button>` : ""}
+        <button class="deeper" data-share="ennea"><b>Share your type</b><span>A card for stories, posts and texts</span></button>
         ${full ? `<a class="deeper" href="${full}" target="_blank" rel="noopener"><b>Your subtype on the website</b><span>All 27 subtypes, in depth</span></a>` : ""}
         <a class="deeper" href="../doors/enneagram.html" target="_blank" rel="noopener"><b>The Enneagram door</b><span>How Jornada works with the Enneagram</span></a>
         <button class="deeper" data-res><b>Books and teachers</b><span>Chestnut, Riso and Hudson, Palmer, Maitri and more</span></button>
@@ -1017,7 +1022,7 @@
         <p class="muted" style="margin:10px 0 0">Some teachers call this your tritype: ${tri.map(x => x.k).join("")}. Your core type leads, and the other two color how you think and feel.</p></div>
 
       ${hist.length ? `<h3 class="sec">Earlier results</h3><div class="card">${hist.map(h => `<div class="kv"><span>${esc(new Date(h.date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }))}</span><span>Type ${h.type} · ${esc(h.inst)}</span></div>`).join("")}</div>` : ""}
-      <div class="stack" style="margin-top:18px"><button class="btn ghost block" id="rt">Retake the assessment</button><button class="btn ghost block" data-go="known">Change my type by hand</button></div>`;
+      <div class="stack" style="margin-top:18px"><button class="btn block" data-share="ennea">Share my type</button><button class="btn ghost block" id="rt">Retake the assessment</button><button class="btn ghost block" data-go="known">Change my type by hand</button></div>`;
     wire(el);
     el.querySelector("#rt").onclick = () => { S.ennea.answers = new Array(NQ).fill(null); save(); go("test"); };
   }
@@ -1194,7 +1199,154 @@
   function cloudSave() {
     if (!SB || !USER) return;
     clearTimeout(cloudTimer);
-    cloudTimer = setTimeout(() => { SB.from("user_state").upsert({ user_id: USER.id, data: S }).then(() => {}, () => {}); }, 1200);
+    cloudTimer = setTimeout(() => { SB.from("user_state").upsert({ user_id: USER.id, data: S }).then(() => {}, () => {}); syncShared(); }, 1200);
+  }
+  // ---------- share cards ----------
+  const CARD_W = 1080, CARD_H = 1920;
+  function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+  function wrapLines(ctx, text, maxW) {
+    const words = String(text).split(/\s+/), lines = []; let line = "";
+    words.forEach(w => { const t = line ? line + " " + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
+    if (line) lines.push(line); return lines;
+  }
+  function spaced(ctx, px) { try { ctx.letterSpacing = px + "px"; } catch (e) {} }
+  async function drawCard(kind) {
+    const c = document.createElement("canvas"); c.width = CARD_W; c.height = CARD_H; const x = c.getContext("2d");
+    try { await Promise.all(['400 100px "Instrument Serif"', 'italic 400 100px "Instrument Serif"', '600 40px "Instrument Sans"', '400 40px "Roboto"', 'italic 300 40px "Roboto"'].map(f => document.fonts.load(f))); } catch (e) {}
+    const g = x.createLinearGradient(0, 0, 0, CARD_H); g.addColorStop(0, "#131313"); g.addColorStop(.55, "#16222b"); g.addColorStop(1, "#1b3a50");
+    x.fillStyle = g; x.fillRect(0, 0, CARD_W, CARD_H);
+    const r = x.createRadialGradient(880, 260, 20, 880, 260, 760); r.addColorStop(0, "rgba(159,220,207,.22)"); r.addColorStop(1, "rgba(159,220,207,0)");
+    x.fillStyle = r; x.fillRect(0, 0, CARD_W, CARD_H);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 140; i++) { x.fillStyle = `rgba(255,255,255,${.15 + rnd() * .5})`; x.beginPath(); x.arc(rnd() * CARD_W, rnd() * CARD_H * .7, rnd() * 2.2 + .4, 0, 7); x.fill(); }
+    try { const logo = await loadImg("../assets/img/logo-white.svg"); const w = 360, h = w * (logo.height / logo.width || .2); x.drawImage(logo, (CARD_W - w) / 2, 150, w, h); } catch (e) {}
+    x.textAlign = "center"; x.textBaseline = "alphabetic";
+    const eyebrow = (t, y, col) => { x.font = '600 34px "Instrument Sans", sans-serif'; spaced(x, 9); x.fillStyle = col || "#9FDCCF"; x.fillText(t.toUpperCase(), CARD_W / 2 + 4, y); spaced(x, 0); };
+    const serif = (t, y, size, col, italic) => { x.font = `${italic ? "italic " : ""}400 ${size}px "Instrument Serif", Georgia, serif`; x.fillStyle = col || "#fff"; x.fillText(t, CARD_W / 2, y); };
+    const body = (t, y, size, col, maxW, lh, italic) => { x.font = `${italic ? "italic 300" : "400"} ${size}px "Roboto", sans-serif`; x.fillStyle = col || "rgba(255,255,255,.82)"; const ls = wrapLines(x, t, maxW || 820); ls.forEach((l, i) => x.fillText(l, CARD_W / 2, y + i * (lh || size * 1.45))); return y + ls.length * (lh || size * 1.45); };
+    const rule = y => { x.strokeStyle = "rgba(159,220,207,.35)"; x.lineWidth = 2; x.beginPath(); x.moveTo(CARD_W / 2 - 60, y); x.lineTo(CARD_W / 2 + 60, y); x.stroke(); };
+    const name = (S.profile.name || "").trim().split(/\s+/)[0];
+    if (kind === "big3") {
+      const ch = chart();
+      eyebrow(name ? `${name}'s Big Three` : "My Big Three", 470);
+      const rows = [["Sun", ch.sun, "Who I am"], ["Moon", ch.moon, "What I need"]].concat(ch.rising ? [["Rising", ch.rising, "How I meet the world"]] : []);
+      let y = ch.rising ? 690 : 780;
+      rows.forEach(([lab, p, sub]) => {
+        eyebrow(`${lab} · ${sub}`, y, "rgba(255,255,255,.6)");
+        serif(p.sign, y + 150, 150);
+        body(C.signs[p.sign].key.replace(/, ([^,]*)$/, " and $1"), y + 220, 40, "#9FDCCF");
+        y += 360;
+      });
+    } else if (kind === "ennea") {
+      const ti = typeInfo(), wg = wingOf();
+      eyebrow(name ? `${name}'s Enneagram` : "My Enneagram", 470);
+      const cx = CARD_W / 2, cy = 720, rr = 170;
+      const cg = x.createLinearGradient(cx - rr, cy - rr, cx + rr, cy + rr); cg.addColorStop(0, "#2D5A7A"); cg.addColorStop(1, "#9FDCCF");
+      x.fillStyle = cg; x.beginPath(); x.arc(cx, cy, rr, 0, 7); x.fill();
+      x.font = '400 230px "Instrument Serif", Georgia, serif'; x.fillStyle = "#131313"; x.textBaseline = "middle"; x.fillText(String(ti.t), cx, cy + 12); x.textBaseline = "alphabetic";
+      serif(ti.T.name, 1030, 120);
+      eyebrow([wg && !wg.balanced ? `${ti.t}w${wg.w}` : `Type ${ti.t}`, ti.inst ? E.instincts[ti.inst].name : ""].filter(Boolean).join(" · "), 1110);
+      let y = 1220;
+      if (ti.sub) { serif(ti.sub.title, y, 76, "#9FDCCF", true); y += 90; }
+      rule(y); body(`“${ti.T.motive}”`, y + 90, 46, "rgba(255,255,255,.85)", 800, 66, true);
+    } else {
+      const now = new Date(), td = Astro.today(S.system, now), ti = typeInfo(), seed2 = dayOfYear(now);
+      eyebrow(now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }), 470);
+      serif(td.phase, 650, 120); serif(`in ${td.moon.sign}`, 780, 120, "#9FDCCF", true);
+      rule(880);
+      let y = body(C.moonThemes[td.moon.sign], 990, 50, "#fff", 820, 74);
+      const tip = ti ? (ti.sub && seed2 % 3 === 0 ? ti.sub.daily : pick(ti.lib.tips, seed2)) : C.phases[td.phase];
+      if (tip) { eyebrow(ti ? "Today's practice" : "The Moon asks", y + 110); body(tip, y + 200, 44, "rgba(255,255,255,.8)", 800, 66); }
+    }
+    x.font = '600 36px "Instrument Sans", sans-serif'; spaced(x, 4); x.fillStyle = "#9FDCCF"; x.fillText("jornadaway.com", CARD_W / 2, CARD_H - 130); spaced(x, 0);
+    x.font = '400 30px "Roboto", sans-serif'; x.fillStyle = "rgba(255,255,255,.55)"; x.fillText("Astrology, the Enneagram and Human Design, every day", CARD_W / 2, CARD_H - 80);
+    return c;
+  }
+  function share(el, kind) {
+    const opts = [["big3", "Big Three", !!chart()], ["ennea", "Enneagram", !!typeInfo()], ["today", "Today", true]].filter(o => o[2]);
+    kind = opts.some(o => o[0] === kind) ? kind : opts[0][0];
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Share cards</span><h2>Share your Jornada</h2>
+      <div class="chips" style="margin:8px 0 16px">${opts.map(o => `<button class="chip ${o[0] === kind ? "on" : ""}" data-k="${o[0]}">${o[1]}</button>`).join("")}</div>
+      <div class="cardprev"><p class="muted">Making your card...</p></div>
+      <div class="stack" style="margin-top:16px"><button class="btn block" id="sh" disabled>Share</button><button class="btn ghost block" id="dl" disabled>Save image</button></div>
+      <p class="fine">Sized for stories. Share it, post it or text it to a friend.</p>`;
+    wire(el);
+    el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => go("share", b.dataset.k));
+    drawCard(kind).then(c => {
+      const prev = el.querySelector(".cardprev"); if (!prev) return;
+      const url = c.toDataURL("image/png"); prev.innerHTML = `<img src="${url}" alt="Your Jornada card">`;
+      c.toBlob(blob => {
+        const file = new File([blob], `jornada-${kind}.png`, { type: "image/png" });
+        const sh = el.querySelector("#sh"), dl = el.querySelector("#dl");
+        const canFiles = navigator.canShare && navigator.canShare({ files: [file] });
+        if (canFiles) { sh.disabled = false; sh.onclick = () => navigator.share({ files: [file], title: "Jornada", text: "jornadaway.com" }).catch(() => {}); }
+        else sh.remove();
+        dl.disabled = false; if (!canFiles) dl.className = "btn block";
+        dl.onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); };
+      }, "image/png");
+    });
+  }
+  // ---------- friends: invites and connected accounts ----------
+  let FRIENDS = [];
+  function sharedRow() {
+    const p = S.profile || {};
+    return { user_id: USER.id, name: (p.name || "").trim().split(/\s+/)[0] || null, birth_date: p.date || null, birth_time: p.timeUnknown ? null : (p.time || null), place: p.place || null, ennea_type: S.ennea && S.ennea.type || null, ennea_inst: S.ennea && S.ennea.inst || null, updated_at: new Date().toISOString() };
+  }
+  let lastShared = "";
+  function syncShared() {
+    if (!SB || !USER || !S.shareProfile) return;
+    const row = sharedRow(), k = JSON.stringify(Object.assign({}, row, { updated_at: 0 }));
+    if (k === lastShared) return;
+    lastShared = k;
+    SB.from("shared_profiles").upsert(row).then(() => {}, () => { lastShared = ""; });
+  }
+  async function loadFriends() {
+    if (!SB || !USER) return FRIENDS;
+    try {
+      const c = await SB.from("connections").select("friend_id").eq("user_id", USER.id);
+      const ids = (c.data || []).map(x => x.friend_id);
+      if (!ids.length) { FRIENDS = []; return FRIENDS; }
+      const r = await SB.from("shared_profiles").select("*").in("user_id", ids);
+      const byId = {}; (r.data || []).forEach(x => byId[x.user_id] = x);
+      FRIENDS = ids.map(u => { const x = byId[u] || {}; return { id: "u:" + u, uid: u, linked: true, name: x.name || "Your friend", date: x.birth_date || "", time: x.birth_time || "", place: x.place || null, type: x.ennea_type || null, inst: x.ennea_inst || null }; });
+    } catch (e) {}
+    return FRIENDS;
+  }
+  const findPerson = id => S.people.find(x => x.id === id) || FRIENDS.find(x => x.id === id);
+  function readInvite() {
+    try { const t = new URLSearchParams(location.search).get("invite"); if (t && /^[a-z0-9]{16,64}$/i.test(t)) localStorage.setItem("jornada.pendingInvite", t); } catch (e) {}
+  }
+  readInvite();
+  const pendingInvite = () => { try { return localStorage.getItem("jornada.pendingInvite"); } catch (e) { return null; } };
+  async function acceptPendingInvite() {
+    const t = pendingInvite(); if (!t || !SB || !USER) return null;
+    try { localStorage.removeItem("jornada.pendingInvite"); } catch (e) {}
+    const r = await SB.rpc("accept_invite", { p_token: t });
+    if (r.error) return { error: /own invite/.test(r.error.message) ? "own" : /already used/.test(r.error.message) ? "used" : "invalid" };
+    S.shareProfile = true; lastShared = ""; save(); syncShared();
+    await loadFriends();
+    return { friend: FRIENDS.find(x => x.uid === r.data) || null };
+  }
+  function invite(el) {
+    el.innerHTML = `${top("profile")}<span class="eyebrow">Friends</span><h2>Invite a friend</h2>
+      <p class="muted">Send this link to someone you'd like to compare charts with. When they open it and sign in, you'll be connected, and each of you will see the other in your friends list.</p>
+      <div class="card"><span class="eyebrow">What you share</span><p style="margin:0">Your first name, birth date, birth time, birthplace and Enneagram type. Never your journal, check-ins or questions. Either of you can disconnect at any time.</p></div>
+      <div id="iv" class="card glow"><p class="muted" style="margin:0">Creating your link...</p></div>
+      <p class="fine">Each link works once and lasts 30 days.</p>`;
+    wire(el);
+    (async () => {
+      const box = el.querySelector("#iv");
+      const r = await SB.rpc("create_invite");
+      if (r.error || !r.data) { box.innerHTML = `<p style="margin:0">We couldn't create a link right now. Please try again in a moment.</p>`; return; }
+      S.shareProfile = true; lastShared = ""; save(); syncShared();
+      const url = location.origin + location.pathname + "?invite=" + r.data;
+      const msg = `${S.profile.name ? S.profile.name.split(" ")[0] + " invited you" : "I'd love you"} to compare our charts and Enneagram types on Jornada.`;
+      box.innerHTML = `<span class="eyebrow">Your invite link</span><div class="linkbox">${esc(url)}</div>
+        <div class="stack" style="margin-top:14px">${navigator.share ? `<button class="btn block" id="sh">Share link</button>` : ""}<button class="btn ${navigator.share ? "ghost " : ""}block" id="cp">Copy link</button></div><p class="msg" id="cm" role="status"></p>`;
+      const cp = box.querySelector("#cp"), cm = box.querySelector("#cm");
+      cp.onclick = async () => { try { await navigator.clipboard.writeText(url); cm.textContent = "Copied. Paste it into a text or email."; cm.className = "msg ok"; } catch (e) { cm.textContent = "Press and hold the link above to copy it."; } };
+      const sh = box.querySelector("#sh"); if (sh) sh.onclick = () => navigator.share({ title: "Jornada", text: msg, url }).catch(() => {});
+    })();
   }
   async function refreshMe() { try { const r = await api("/me"); if (r.ok) ME = r.j; } catch (e) {} return ME; }
   async function loadPremium() { if (!isMember() || AX.planets) return; try { const r = await api("/content/astro"); if (r.ok) Object.assign(AX, r.j); } catch (e) {} }
@@ -1273,6 +1425,13 @@
     const q = new URLSearchParams(location.search);
     if (q.get("billing") || location.hash === "#plan") return go("plan", q.get("billing") || "");
     if (migrated) S.migratedNote = true;
+    loadFriends().then(() => {}, () => {});
+    if (pendingInvite()) {
+      const res = await acceptPendingInvite();
+      if (location.search) history.replaceState(null, "", location.pathname);
+      if (res) S.inviteNote = res.error ? { error: res.error } : { name: res.friend ? res.friend.name : "your friend", id: res.friend ? res.friend.id : null };
+      if (S.onboarded) return go("profile");
+    }
     const pend = takePending();
     if (pend) {
       if (location.search) history.replaceState(null, "", location.pathname);
@@ -1297,6 +1456,12 @@
       <div class="authalt">${mode === "signin" ? `<button class="link" data-m="signup">New here? Create an account</button><button class="link" data-m="reset">Forgot password?</button>` : `<button class="link" data-m="signin">Already have an account? Sign in</button>`}</div>
       <p class="fine">${mode === "signup" ? `By creating an account you agree to our <a href="../terms.html" target="_blank" rel="noopener">Terms</a> and <a href="../privacy.html" target="_blank" rel="noopener">Privacy Policy</a>, and confirm you are 18 or older. ` : ""}Jornada is a tool for reflection and self-awareness, not therapy or medical advice.</p></div>`;
     const ae = el.querySelector("#ae"), ap = el.querySelector("#ap"), am = el.querySelector("#am"), btn = el.querySelector("#go");
+    const pin = pendingInvite();
+    if (pin && SB) SB.rpc("invite_info", { p_token: pin }).then(r => {
+      if (!r.data) return;
+      const h = el.querySelector("h1"); if (!h) return;
+      h.insertAdjacentHTML("beforebegin", `<div class="card glow invitecard"><span class="eyebrow">You're invited</span><p style="margin:0">${esc(r.data)} invited you to compare charts and Enneagram types on Jornada. ${mode === "signin" ? "New here? Create a free account below." : "Create a free account to connect."}</p></div>`);
+    }, () => {});
     const say = (t, ok) => { am.textContent = t; am.className = "msg" + (ok ? " ok" : ""); };
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => go("auth", b.dataset.m));
     const busy = v => { btn.disabled = v; };
@@ -1444,9 +1609,16 @@
     });
   }
 
+  function friendRows() {
+    const all = FRIENDS.concat(S.people);
+    return all.length ? all.map(x => `<div class="kv"><span>${esc(x.name)}${x.linked ? ` <span class="pill sm">Connected</span>` : ""}</span><button class="link" data-m="${x.id}" style="padding:0">View</button></div>`).join("") : `<p class="muted" style="margin:6px 0 0">Compare your chart and type with a partner, friend or family member.</p>`;
+  }
   function profile(el) {
     const p = S.profile, ti = typeInfo();
+    const n = S.inviteNote; delete S.inviteNote;
+    const note = !n ? "" : n.error ? `<div class="card"><p style="margin:0">${n.error === "own" ? "That's your own invite link. Send it to a friend so they can connect with you." : n.error === "used" ? "That invite link has already been used. Ask your friend to send a new one." : "That invite link has expired or isn't valid. Ask your friend to send a new one."}</p></div>` : `<div class="card glow"><span class="eyebrow">Connected</span><p style="margin:0">You and ${esc(n.name)} are now connected. Tap their name below to compare your charts and types.</p></div>`;
     el.innerHTML = `${top()}<span class="eyebrow">Profile</span><h2>${esc(p.name || "You")}</h2>
+      ${note}
       <div class="card ${isMember() ? "" : "glow"}"><div class="row"><span class="eyebrow" style="margin:0">Your plan</span><button class="link" data-go="plan" style="padding:0">${isMember() ? "Manage" : "Upgrade"}</button></div>
         <h3 style="margin:6px 0 2px">${isMember() ? "Member" : "Seeker (free)"}</h3><p class="muted" style="margin:0">${esc(usageLine())}</p></div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Birth details</span><button class="link" id="eb">Edit</button></div>
@@ -1456,8 +1628,11 @@
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Enneagram</span><button class="link" id="ee">${ti ? "Change" : "Add"}</button></div>
         ${ti ? `<div class="kv"><span>Type</span><span>${ti.t} · ${esc(ti.T.name)}</span></div><div class="kv"><span>Instinct</span><span>${ti.inst ? esc(E.instincts[ti.inst].name) : "Not set"}</span></div><button class="link" data-go="result">View my result</button>` : `<p class="muted">Not set yet.</p>`}</div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">My chart</span><button class="link" data-go="astro">Open</button></div><p class="muted" style="margin:6px 0 0">Your full birth chart wheel, transits, tips and astrology questions.</p></div>
-      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Friends and compatibility</span><button class="link" data-go="person">Add someone</button></div>
-        ${S.people.length ? S.people.map(x => `<div class="kv"><span>${esc(x.name)}</span><button class="link" data-m="${x.id}" style="padding:0">View</button></div>`).join("") : `<p class="muted" style="margin:6px 0 0">Compare your chart and type with a partner, friend or family member.</p>`}</div>
+      <div class="card" id="fr"><div class="row"><span class="eyebrow" style="margin:0">Friends</span><button class="link" data-go="person">Add by hand</button></div>
+        ${friendRows()}
+        <button class="btn block" data-go="invite" style="margin-top:14px">Invite a friend</button>
+        <p class="muted" style="margin:10px 0 0;font-size:.85rem">Invite someone to connect your accounts, or add a person by hand with their birth details.</p></div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Share cards</span><button class="link" data-go="share">Open</button></div><p class="muted" style="margin:6px 0 0">Beautiful cards of your Big Three, your Enneagram type and today's sky, ready for stories and texts.</p></div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Resources</span><button class="link" data-go="resources">Open</button></div><p class="muted" style="margin:6px 0 0">Books and teachers for going deeper into archetypal astrology, Vedic astrology and the Enneagram.</p></div>
       <div class="card"><span class="eyebrow">Astrology system</span><div class="toggle" style="margin-top:6px"><button data-s="tropical" class="${S.system === "tropical" ? "on" : ""}">Western</button><button data-s="vedic" class="${S.system === "vedic" ? "on" : ""}">Vedic</button></div></div>
       <div class="card"><span class="eyebrow">Your data</span><p class="muted">Saved to your account, so it is with you on every device where you sign in.</p>
@@ -1465,7 +1640,9 @@
       <p class="fine">Jornada Way · jornadaway.com<br>A tool for reflection and self-awareness, not medical or psychological advice.<br><a href="../terms.html" target="_blank" rel="noopener">Terms</a> · <a href="../privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="../refunds.html" target="_blank" rel="noopener">Refunds</a> · <a href="mailto:hello@jornadaway.com">hello@jornadaway.com</a></p>`;
     wire(el);
     el.querySelector("#eb").onclick = () => go("birth", true);
-    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => go("match", +b.dataset.m));
+    const wireM = () => el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => go("match", /^u:/.test(b.dataset.m) ? b.dataset.m : +b.dataset.m));
+    wireM();
+    loadFriends().then(() => { const fr = el.querySelector("#fr"); if (!fr) return; const html = friendRows(); fr.querySelectorAll(".row ~ .kv, .row + p.muted").forEach(x => x.remove()); fr.querySelector(".row").insertAdjacentHTML("afterend", html); wireM(); });
     el.querySelector("#ee").onclick = () => go("enneaChoice", true);
     el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.system = b.dataset.s; save(); go("profile"); });
     el.querySelector("#ex").onclick = () => {
