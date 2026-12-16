@@ -13,7 +13,7 @@
   function blank() { return { profile: {}, ennea: { answers: new Array(NQ).fill(null) }, system: "tropical", checkins: [], journal: [], tarot: {}, people: [], asks: [], onboarded: false }; }
   let S = blank();
   let SAVED_NOTE = "";
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudSave(); };
+  const save = (now) => { S.savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudSave(now); };
 
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const dayOfYear = (d = new Date()) => Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
@@ -137,6 +137,7 @@
       <label class="f" for="bd">Birth date</label><input class="f" type="date" id="bd" value="${esc(p.date || "")}">
       <label class="f" for="bt">Birth time</label><input class="f" type="time" id="bt" value="${esc(p.time || "")}">
       <label class="check"><input type="checkbox" id="tu" ${p.timeUnknown ? "checked" : ""}> I don't know my birth time</label>
+      <p class="muted" id="sunp" style="margin:4px 0 0"></p>
       <label class="f" for="bp">Birthplace</label><input class="f" id="bp" placeholder="${p.place && fromProfile ? "Type a new city to change it" : "City, e.g. Santa Fe"}" autocomplete="off" value="">
       <div class="results" id="rs" hidden></div>
       <div class="picked" id="pk">${p.place ? "Selected: " + esc(p.place.name) : ""}</div>
@@ -149,14 +150,24 @@
       el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === b));
       el.querySelector("#sysnote").textContent = (S.system === "vedic" ? "Vedic (sidereal) astrology follows the stars' actual positions. Signs shift about 24 degrees from Western." : "Western (tropical) astrology is the system most apps use, tied to the seasons.") + " You can switch anytime.";
     });
-    const chk = () => { bt.disabled = tu.checked; nx.disabled = !(bd.value && place && (tu.checked || bt.value)); };
+    const sunp = el.querySelector("#sunp");
+    const chk = () => {
+      bt.disabled = tu.checked; nx.disabled = !(bd.value && place && (tu.checked || bt.value));
+      let t = "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(bd.value)) {
+        const when = new Date(bd.value + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+        let sun = ""; try { sun = Astro.chart({ date: bd.value, time: tu.checked || !bt.value ? null : bt.value, zone: place ? place.zone : "UTC", lat: place ? place.lat : 0, lon: place ? place.lon : 0 }, S.system).sun.sign; } catch (e) {}
+        t = `Born ${when}${sun ? `, so your Sun is in ${sun}` : ""}. If that isn't right, check the month and day.`;
+      }
+      sunp.textContent = t;
+    };
     [bd, bt, tu].forEach(x => x.oninput = chk); tu.onchange = chk; chk();
     placeSearch(el, pl => { place = pl; pk.textContent = "Selected: " + pl.name; chk(); });
     nx.onclick = () => {
       const nm = el.querySelector("#nm");
       Object.assign(S.profile, { date: bd.value, time: tu.checked ? "" : bt.value, timeUnknown: tu.checked, place }, nm && nm.value.trim() ? { name: nm.value.trim() } : {});
       if (fromProfile) SAVED_NOTE = "Your details are saved. Your chart, transits and tips now use them.";
-      save();
+      save(true);
       go(fromProfile ? "profile" : "interests");
     };
   }
@@ -199,7 +210,7 @@
       wire(el);
       el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { t = +b.dataset.t; render(); });
       el.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { inst = b.dataset.i || null; render(); });
-      el.querySelector("#nx").onclick = () => { const was = S.onboarded; Object.assign(S.ennea, { type: t, inst, source: "known" }); S.onboarded = true; save(); if (was) { SAVED_NOTE = "Your Enneagram type is saved. Your daily guidance now uses it."; go("profile"); } else go("result"); };
+      el.querySelector("#nx").onclick = () => { const was = S.onboarded; Object.assign(S.ennea, { type: t, inst, source: "known" }); S.onboarded = true; save(true); if (was) { SAVED_NOTE = "Your Enneagram type is saved. Your daily guidance now uses it."; go("profile"); } else go("result"); };
     };
     render();
   }
@@ -1202,11 +1213,24 @@
     return { ok: r.ok, status: r.status, j };
   }
   const isMember = () => !!(ME && ME.plan === "member");
-  function cloudSave() {
+  // Saves to the account. Changes also stay on this device with a time stamp, so if a save is cut off
+  // (tab closed, phone locked, no signal) the newer copy here wins the next time the app opens and is sent up then.
+  function pushCloud() {
+    if (!SB || !USER) return Promise.resolve();
+    clearTimeout(cloudTimer); cloudTimer = null;
+    const data = S;
+    return SB.from("user_state").upsert({ user_id: USER.id, data }).then(r => { if (r && r.error) throw r.error; syncShared(); }).catch(() => { cloudTimer = setTimeout(pushCloud, 15000); });
+  }
+  function cloudSave(now) {
     if (!SB || !USER) return;
     clearTimeout(cloudTimer);
-    cloudTimer = setTimeout(() => { SB.from("user_state").upsert({ user_id: USER.id, data: S }).then(() => {}, () => {}); syncShared(); }, 1200);
+    if (now) { pushCloud(); return; }
+    cloudTimer = setTimeout(pushCloud, 1200);
   }
+  const flushCloud = () => { if (cloudTimer) pushCloud(); };
+  addEventListener("pagehide", flushCloud);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushCloud(); });
+  addEventListener("online", flushCloud);
   // ---------- share cards ----------
   const CARD_W = 1080, CARD_H = 1920;
   function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
@@ -1413,7 +1437,10 @@
     let legacy = null; try { legacy = JSON.parse(localStorage.getItem(LEGACY_KEY)); } catch (e) {}
     let row = null; try { row = (await SB.from("user_state").select("data").eq("user_id", user.id).maybeSingle()).data; } catch (e) {}
     let migrated = false;
-    if (row && hasData(row.data)) S = Object.assign(blank(), row.data);
+    let mine = null; try { mine = JSON.parse(localStorage.getItem(LEGACY_KEY + "." + user.id)); } catch (e) {}
+    const newerHere = hasData(mine) && mine.savedAt && (!row || !hasData(row.data) || mine.savedAt > (row.data.savedAt || 0));
+    if (newerHere) { S = Object.assign(blank(), mine); SB.from("user_state").upsert({ user_id: user.id, data: S }).then(() => {}, () => {}); }
+    else if (row && hasData(row.data)) S = Object.assign(blank(), row.data);
     else if (hasData(legacy)) {
       S = Object.assign(blank(), legacy);
       const up = await SB.from("user_state").upsert({ user_id: user.id, data: S, migrated_from_device: true });
