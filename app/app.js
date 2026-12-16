@@ -12,6 +12,7 @@
   // ---------- state ----------
   function blank() { return { profile: {}, ennea: { answers: new Array(NQ).fill(null) }, system: "tropical", checkins: [], journal: [], tarot: {}, people: [], asks: [], onboarded: false }; }
   let S = blank();
+  let SAVED_NOTE = "";
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} cloudSave(); };
 
   const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -128,17 +129,18 @@
   }
   function stepBirth(el, fromProfile) {
     const p = S.profile;
-    el.innerHTML = `${top(fromProfile ? "profile" : "name")}${fromProfile ? "" : progress(2, 4)}<h2>When and where were you born?</h2>
-      <p class="muted">This maps your Sun, Moon and Rising. Birth time makes your Rising sign accurate.</p>
+    el.innerHTML = `${top(fromProfile ? "profile" : "name")}${fromProfile ? "" : progress(2, 4)}<h2>${fromProfile ? "Edit your details" : "When and where were you born?"}</h2>
+      <p class="muted">${fromProfile ? "Fix anything that's wrong. Your chart, transits and tips update as soon as you save." : "This maps your Sun, Moon and Rising. Birth time makes your Rising sign accurate."}</p>
+      ${fromProfile ? `<label class="f" for="nm">Your name</label><input class="f" id="nm" value="${esc(p.name || "")}" autocomplete="given-name">` : ""}
       <label class="f">Astrology system</label>${sysToggle()}
       <p class="muted" id="sysnote" style="margin-top:8px">${S.system === "vedic" ? "Vedic (sidereal) astrology follows the stars' actual positions. Signs shift about 24 degrees from Western." : "Western (tropical) astrology is the system most apps use, tied to the seasons."} You can switch anytime.</p>
       <label class="f" for="bd">Birth date</label><input class="f" type="date" id="bd" value="${esc(p.date || "")}">
       <label class="f" for="bt">Birth time</label><input class="f" type="time" id="bt" value="${esc(p.time || "")}">
       <label class="check"><input type="checkbox" id="tu" ${p.timeUnknown ? "checked" : ""}> I don't know my birth time</label>
-      <label class="f" for="bp">Birthplace</label><input class="f" id="bp" placeholder="City, e.g. Santa Fe" autocomplete="off" value="">
+      <label class="f" for="bp">Birthplace</label><input class="f" id="bp" placeholder="${p.place && fromProfile ? "Type a new city to change it" : "City, e.g. Santa Fe"}" autocomplete="off" value="">
       <div class="results" id="rs" hidden></div>
       <div class="picked" id="pk">${p.place ? "Selected: " + esc(p.place.name) : ""}</div>
-      <div style="margin-top:26px"><button class="btn block" id="nx">Continue</button></div>`;
+      <div style="margin-top:26px"><button class="btn block" id="nx">${fromProfile ? "Save changes" : "Continue"}</button></div>`;
     wire(el);
     const bd = el.querySelector("#bd"), bt = el.querySelector("#bt"), tu = el.querySelector("#tu"), pk = el.querySelector("#pk"), nx = el.querySelector("#nx");
     let place = p.place || null;
@@ -151,7 +153,10 @@
     [bd, bt, tu].forEach(x => x.oninput = chk); tu.onchange = chk; chk();
     placeSearch(el, pl => { place = pl; pk.textContent = "Selected: " + pl.name; chk(); });
     nx.onclick = () => {
-      Object.assign(S.profile, { date: bd.value, time: tu.checked ? "" : bt.value, timeUnknown: tu.checked, place }); save();
+      const nm = el.querySelector("#nm");
+      Object.assign(S.profile, { date: bd.value, time: tu.checked ? "" : bt.value, timeUnknown: tu.checked, place }, nm && nm.value.trim() ? { name: nm.value.trim() } : {});
+      if (fromProfile) SAVED_NOTE = "Your details are saved. Your chart, transits and tips now use them.";
+      save();
       go(fromProfile ? "profile" : "interests");
     };
   }
@@ -194,7 +199,7 @@
       wire(el);
       el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { t = +b.dataset.t; render(); });
       el.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { inst = b.dataset.i || null; render(); });
-      el.querySelector("#nx").onclick = () => { Object.assign(S.ennea, { type: t, inst, source: "known" }); S.onboarded = true; save(); go("result"); };
+      el.querySelector("#nx").onclick = () => { const was = S.onboarded; Object.assign(S.ennea, { type: t, inst, source: "known" }); S.onboarded = true; save(); if (was) { SAVED_NOTE = "Your Enneagram type is saved. Your daily guidance now uses it."; go("profile"); } else go("result"); };
     };
     render();
   }
@@ -809,12 +814,13 @@
     el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { S.system = b.dataset.s; save(); go("astro", astro.cur); });
     el.querySelectorAll("[data-res]").forEach(b => b.onclick = () => go("resources"));
     const ab = el.querySelector("#addb2"); if (ab) ab.onclick = () => go("birth", true);
+    el.querySelectorAll(".editbirth").forEach(b => b.onclick = () => go("birth", true));
   }
   function astroChartBasic(d) {
     const ch = d.ch, p = S.profile;
     const pl = (label, x, kind) => `<div class="place"><span class="eyebrow">${label}</span><h3>${x.sign}<span>${x.degree}° · ${C.signs[x.sign].element} · ${C.signs[x.sign].mode}</span></h3><p style="margin:6px 0 0">${esc(C.signs[x.sign][kind])}</p><p class="muted" style="margin:6px 0 0">Themes: ${esc(C.signs[x.sign].key)}</p></div>`;
     return `<span class="eyebrow">Your birth chart</span><h2>${esc(p.name || "Your")}${p.name ? "'s" : ""} Big Three</h2>
-      <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? "" : " · " + esc(p.time)}</p>
+      <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? "" : " · " + esc(p.time)} · <button class="link editbirth" style="padding:0">Edit</button></p>
       ${chartPortrait(ch)}
       <div class="card">${pl("Sun · your core self", ch.sun, "sun")}${pl("Moon · your emotional nature", ch.moon, "moon")}${ch.rising ? pl("Rising · how you meet the world", ch.rising, "rising") : `<div class="place"><span class="eyebrow">Rising</span><p>Add your birth time to calculate your Rising sign and houses.</p></div>`}<button class="link" data-share="big3" style="padding:12px 0 0">Share my Big Three</button></div>
       ${ch.houses ? `<div class="card"><span class="eyebrow">Whole Sign houses</span><div class="houses">${ch.houses.map((s, i) => `<div><b>${i + 1} · ${s}</b>${HOUSES[i]}</div>`).join("")}</div></div>` : ""}
@@ -828,7 +834,7 @@
     const asp = Astro.natalAspects(ch).slice(0, 12);
     const pl = (label, x, kind) => `<div class="place"><span class="eyebrow">${label}</span><h3>${x.sign}<span>${x.degree}° · ${C.signs[x.sign].element} · ${C.signs[x.sign].mode}</span></h3><p style="margin:6px 0 0">${esc(C.signs[x.sign][kind])}</p></div>`;
     return `<span class="eyebrow">Your birth chart</span><h2>${esc(p.name || "Your")}${p.name ? "'s" : ""} chart</h2>
-      <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? " · time unknown" : " · " + esc(p.time)}</p>
+      <p class="muted">${esc(p.place.name)} · ${new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}${p.timeUnknown ? " · time unknown" : " · " + esc(p.time)} · <button class="link editbirth" style="padding:0">Edit</button></p>
       <div class="card wheelcard">${wheelSVG(ch)}<div class="legend"><span><i style="background:${ASP_COL.soft}"></i>flowing</span><span><i style="background:${ASP_COL.hard}"></i>tension</span><span><i style="background:${ASP_COL.conj}"></i>angles</span></div></div>
       ${ch.rising ? "" : `<p class="fine">Without a birth time the wheel starts at 0° Aries and has no houses, Ascendant or Midheaven. <button class="link" id="addb2" style="padding:0">Add your birth time</button></p>`}
       ${chartPortrait(ch)}
@@ -1616,16 +1622,18 @@
   function profile(el) {
     const p = S.profile, ti = typeInfo();
     const n = S.inviteNote; delete S.inviteNote;
+    const sv = SAVED_NOTE; SAVED_NOTE = "";
     const note = !n ? "" : n.error ? `<div class="card"><p style="margin:0">${n.error === "own" ? "That's your own invite link. Send it to a friend so they can connect with you." : n.error === "used" ? "That invite link has already been used. Ask your friend to send a new one." : "That invite link has expired or isn't valid. Ask your friend to send a new one."}</p></div>` : `<div class="card glow"><span class="eyebrow">Connected</span><p style="margin:0">You and ${esc(n.name)} are now connected. Tap their name below to compare your charts and types.</p></div>`;
     el.innerHTML = `${top()}<span class="eyebrow">Profile</span><h2>${esc(p.name || "You")}</h2>
-      ${note}
+      ${note}${sv ? `<div class="card glow"><p style="margin:0">${esc(sv)}</p></div>` : ""}
       <div class="card ${isMember() ? "" : "glow"}"><div class="row"><span class="eyebrow" style="margin:0">Your plan</span><button class="link" data-go="plan" style="padding:0">${isMember() ? "Manage" : "Upgrade"}</button></div>
         <h3 style="margin:6px 0 2px">${isMember() ? "Member" : "Seeker (free)"}</h3><p class="muted" style="margin:0">${esc(usageLine())}</p></div>
-      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Birth details</span><button class="link" id="eb">Edit</button></div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Your details</span><button class="link" id="eb">Edit</button></div>
+        <div class="kv"><span>Name</span><span>${esc(p.name || "Not set")}</span></div>
         <div class="kv"><span>Date</span><span>${p.date ? new Date(p.date + "T12:00").toLocaleDateString() : "Not set"}</span></div>
         <div class="kv"><span>Time</span><span>${p.timeUnknown ? "Unknown" : esc(p.time || "Not set")}</span></div>
         <div class="kv"><span>Place</span><span>${p.place ? esc(p.place.name) : "Not set"}</span></div></div>
-      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Enneagram</span><button class="link" id="ee">${ti ? "Change" : "Add"}</button></div>
+      <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Enneagram</span><button class="link" id="ee">${ti ? "Edit" : "Add"}</button></div>
         ${ti ? `<div class="kv"><span>Type</span><span>${ti.t} · ${esc(ti.T.name)}</span></div><div class="kv"><span>Instinct</span><span>${ti.inst ? esc(E.instincts[ti.inst].name) : "Not set"}</span></div><button class="link" data-go="result">View my result</button>` : `<p class="muted">Not set yet.</p>`}</div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">My chart</span><button class="link" data-go="astro">Open</button></div><p class="muted" style="margin:6px 0 0">Your full birth chart wheel, transits, tips and astrology questions.</p></div>
       <div class="card" id="fr"><div class="row"><span class="eyebrow" style="margin:0">Friends</span><button class="link" data-go="person">Add by hand</button></div>
