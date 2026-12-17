@@ -127,6 +127,32 @@
     const chk = () => nx.disabled = !nm.value.trim(); nm.oninput = chk; chk(); nm.focus();
     nx.onclick = () => { S.profile.name = nm.value.trim(); save(); go("birth"); };
   }
+  // Birth date as three separate fields (Month, Day, Year) so the order is never in doubt,
+  // whatever date format the person's browser or country uses.
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function dateFields(id, value) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || "") || [];
+    return `<div class="datef" id="${id}">
+      <div><label class="f" for="${id}m">Month</label><select class="f" id="${id}m"><option value="">Month</option>${MONTHS.map((n, i) => `<option value="${i + 1}" ${m[2] && +m[2] === i + 1 ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div><label class="f" for="${id}d">Day</label><input class="f" id="${id}d" type="text" inputmode="numeric" maxlength="2" placeholder="DD" value="${m[3] ? +m[3] : ""}"></div>
+      <div><label class="f" for="${id}y">Year</label><input class="f" id="${id}y" type="text" inputmode="numeric" maxlength="4" placeholder="YYYY" value="${m[1] || ""}"></div>
+    </div>`;
+  }
+  // Returns an object with .value ("YYYY-MM-DD", or "" until the date is complete and real) and .oninput.
+  function dateInput(el, id) {
+    const mo = el.querySelector("#" + id + "m"), da = el.querySelector("#" + id + "d"), yr = el.querySelector("#" + id + "y");
+    const o = {
+      get value() {
+        const M = +mo.value, D = +da.value, Y = +yr.value;
+        if (!M || !D || !Y || String(yr.value).length !== 4 || Y < 1850 || Y > new Date().getFullYear()) return "";
+        if (D < 1 || D > new Date(Y, M, 0).getDate()) return "";
+        return `${Y}-${String(M).padStart(2, "0")}-${String(D).padStart(2, "0")}`;
+      },
+      set oninput(fn) { [mo, da, yr].forEach(x => { x.oninput = fn; x.onchange = fn; }); }
+    };
+    [da, yr].forEach(x => x.addEventListener("input", () => { x.value = x.value.replace(/\D/g, ""); }));
+    return o;
+  }
   function stepBirth(el, fromProfile) {
     const p = S.profile;
     el.innerHTML = `${top(fromProfile ? "profile" : "name")}${fromProfile ? "" : progress(2, 4)}<h2>${fromProfile ? "Edit your details" : "When and where were you born?"}</h2>
@@ -134,7 +160,7 @@
       ${fromProfile ? `<label class="f" for="nm">Your name</label><input class="f" id="nm" value="${esc(p.name || "")}" autocomplete="given-name">` : ""}
       <label class="f">Astrology system</label>${sysToggle()}
       <p class="muted" id="sysnote" style="margin-top:8px">${S.system === "vedic" ? "Vedic (sidereal) astrology follows the stars' actual positions. Signs shift about 24 degrees from Western." : "Western (tropical) astrology is the system most apps use, tied to the seasons."} You can switch anytime.</p>
-      <label class="f" for="bd">Birth date</label><input class="f" type="date" id="bd" value="${esc(p.date || "")}">
+      <label class="f">Birth date</label>${dateFields("bd", p.date)}
       <label class="f" for="bt">Birth time</label><input class="f" type="time" id="bt" value="${esc(p.time || "")}">
       <label class="check"><input type="checkbox" id="tu" ${p.timeUnknown ? "checked" : ""}> I don't know my birth time</label>
       <p class="muted" id="sunp" style="margin:4px 0 0"></p>
@@ -143,7 +169,7 @@
       <div class="picked" id="pk">${p.place ? "Selected: " + esc(p.place.name) : ""}</div>
       <div style="margin-top:26px"><button class="btn block" id="nx">${fromProfile ? "Save changes" : "Continue"}</button></div>`;
     wire(el);
-    const bd = el.querySelector("#bd"), bt = el.querySelector("#bt"), tu = el.querySelector("#tu"), pk = el.querySelector("#pk"), nx = el.querySelector("#nx");
+    const bd = dateInput(el, "bd"), bt = el.querySelector("#bt"), tu = el.querySelector("#tu"), pk = el.querySelector("#pk"), nx = el.querySelector("#nx");
     let place = p.place || null;
     el.querySelectorAll("[data-s]").forEach(b => b.onclick = () => {
       S.system = b.dataset.s; save();
@@ -539,7 +565,7 @@
     let place = ex ? ex.place || null : null, type = ex ? ex.type || null : null, inst = ex ? ex.inst || null : null;
     el.innerHTML = `${ex ? `<div class="top"><button class="link" id="bk">Back</button><span></span></div>` : top("profile")}<span class="eyebrow">${ex ? "Friends and compatibility" : "Compatibility"}</span><h2>${ex ? "Edit " + esc(ex.name) : "Add someone"}</h2><p class="muted">${ex ? "Update their birth details or Enneagram type. Your comparison refreshes as soon as you save." : "A partner, friend or family member. Only you can see this."}</p>
       <label class="f" for="pn">Name</label><input class="f" id="pn" value="${ex ? esc(ex.name) : ""}">
-      <label class="f" for="pd">Birth date</label><input class="f" type="date" id="pd" value="${ex ? esc(ex.date || "") : ""}">
+      <label class="f">Birth date</label>${dateFields("pd", ex ? ex.date : "")}
       <label class="f" for="pt">Birth time <span class="muted">(optional)</span></label><input class="f" type="time" id="pt" value="${ex ? esc(ex.time || "") : ""}">
       <label class="f" for="bp">Birthplace <span class="muted">(optional, needed for Rising)</span></label><input class="f" id="bp" placeholder="${place ? "Search to change" : "City"}" autocomplete="off"><div class="results" id="rs" hidden></div><div class="picked" id="pk"></div>
       <label class="f">Their Enneagram type <span class="muted">(optional)</span></label>
@@ -549,7 +575,7 @@
       <div style="margin-top:24px"><button class="btn block" id="sv">${ex ? "Save changes" : "See compatibility"}</button></div>`;
     wire(el);
     const bk = el.querySelector("#bk"); if (bk) bk.onclick = () => go("match", ex.id);
-    const pn = el.querySelector("#pn"), pd = el.querySelector("#pd"), pt = el.querySelector("#pt"), sv = el.querySelector("#sv"), pk = el.querySelector("#pk");
+    const pn = el.querySelector("#pn"), pd = dateInput(el, "pd"), pt = el.querySelector("#pt"), sv = el.querySelector("#sv"), pk = el.querySelector("#pk");
     const showPlace = () => { pk.innerHTML = place ? `Selected: ${esc(place.name)} <button class="link" id="pc" style="padding:0 0 0 8px">Clear</button>` : ""; const pc = el.querySelector("#pc"); if (pc) pc.onclick = () => { place = null; showPlace(); }; };
     showPlace();
     const chk = () => sv.disabled = !(pn.value.trim() && pd.value); pn.oninput = chk; pd.oninput = chk; chk();
@@ -1231,6 +1257,18 @@
   addEventListener("pagehide", flushCloud);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushCloud(); });
   addEventListener("online", flushCloud);
+  // When the app comes back into view, pick up changes made on another device since this copy was loaded.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !SB || !USER || cloudTimer) return;
+    try {
+      const r = (await SB.from("user_state").select("data").eq("user_id", USER.id).maybeSingle()).data;
+      if (r && hasData(r.data) && (r.data.savedAt || 0) > (S.savedAt || 0)) {
+        S = Object.assign(blank(), r.data); normalize();
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+        go(S.onboarded ? "today" : "welcome");
+      }
+    } catch (e) {}
+  });
   // ---------- share cards ----------
   const CARD_W = 1080, CARD_H = 1920;
   function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }

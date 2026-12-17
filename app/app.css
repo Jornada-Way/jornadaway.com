@@ -293,3 +293,6 @@ details.card.aspects[open] summary .link::after { content: "Hide"; font-size: .9
 .invitecard { margin-bottom: 22px; text-align: left; }
 .cardprev { border-radius: 18px; overflow: hidden; background: rgba(255,255,255,.04); min-height: 200px; display: grid; place-items: center; }
 .cardprev img { width: 100%; display: block; }
+.datef { display: grid; grid-template-columns: 1.6fr 1fr 1.2fr; gap: 10px; }
+.datef label.f { margin-top: 0; font-size: .72rem; }
+select.f { color-scheme: dark; } select.f option { color: #131313; background: #fff; }
