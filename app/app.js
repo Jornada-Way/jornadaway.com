@@ -490,7 +490,7 @@
   function answer(el) {
     const list = [...(S.threads || [])].filter(x => x.msgs.length).reverse();
     el.innerHTML = `${top("ask")}<span class="eyebrow">Ask Jornada</span><h2>Past conversations</h2>
-      <div class="history">${list.map(x => `<div class="item"><span class="dot"></span><div style="flex:1"><button class="link" data-t="${x.id}" style="padding:0;text-align:left;color:#fff;text-decoration:none">${esc(x.msgs[0].content)}</button><div class="muted" style="font-size:.78rem">${new Date(x.ts || x.id).toLocaleDateString()} · ${Math.ceil(x.msgs.length / 2)} question${x.msgs.length > 2 ? "s" : ""}</div></div></div>`).join("")}</div>`;
+      <div class="history">${list.map(x => `<div class="item"><span class="dot"></span><div style="flex:1"><button class="link" data-t="${x.id}" style="padding:0;text-align:left;color:#fff;text-decoration:none">${esc(x.msgs[0].content)}</button><div class="muted" style="font-size:.78rem">${new Date(x.ts || x.id).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })} · ${Math.ceil(x.msgs.length / 2)} question${x.msgs.length > 2 ? "s" : ""}</div></div></div>`).join("")}</div>`;
     wire(el);
     el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { S.threadId = +b.dataset.t; save(); go("ask"); });
   }
@@ -1695,7 +1695,7 @@
         <h3 style="margin:6px 0 2px">${isMember() ? "Member" : "Seeker (free)"}</h3><p class="muted" style="margin:0">${esc(usageLine())}</p></div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Your details</span><button class="link" id="eb">Edit</button></div>
         <div class="kv"><span>Name</span><span>${esc(p.name || "Not set")}</span></div>
-        <div class="kv"><span>Date</span><span>${p.date ? new Date(p.date + "T12:00").toLocaleDateString() : "Not set"}</span></div>
+        <div class="kv"><span>Date</span><span>${p.date ? new Date(p.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "Not set"}</span></div>
         <div class="kv"><span>Time</span><span>${p.timeUnknown ? "Unknown" : esc(p.time || "Not set")}</span></div>
         <div class="kv"><span>Place</span><span>${p.place ? esc(p.place.name) : "Not set"}</span></div></div>
       <div class="card"><div class="row"><span class="eyebrow" style="margin:0">Enneagram</span><button class="link" id="ee">${ti ? "Edit" : "Add"}</button></div>
